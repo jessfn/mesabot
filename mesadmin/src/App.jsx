@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
-import { Archive, Bot, CalendarClock, LayoutDashboard, LogOut, Settings, Ticket, Users } from 'lucide-react';
+import { Archive, Bell, Bot, CalendarClock, Headset, LayoutDashboard, LogOut, Settings, Ticket, Users } from 'lucide-react';
 import { estaAbierto } from '@mesabot/shared';
 import Login from './components/Login.jsx';
 import Inicio from './components/Inicio.jsx';
@@ -12,6 +12,8 @@ import Ajustes from './components/Ajustes.jsx';
 import Detalle from './components/Detalle.jsx';
 import EditorBot from './components/EditorBot.jsx';
 import { API, api, sesion } from './lib/api.js';
+
+const ROLES = { agente: 'Agente de mesa', tecnico: 'Técnico en sitio', admin: 'Administrador' };
 
 const VISTAS = [
   ['inicio', 'Inicio', 'Resumen de la mesa de servicio', LayoutDashboard, ['agente', 'admin']],
@@ -68,22 +70,33 @@ function Panel({ s, salir }) {
   useEffect(() => { document.title = `${enCola ? `(${enCola}) ` : ''}MesaBot · Panel`; }, [enCola]);
   const insignia = { tickets: enCola, visitas: tickets.filter((t) => t.visita && estaAbierto(t.estado)).length };
   const actual = vistas.find((v) => v[0] === vista) ?? vistas[0];
+  const Icono = actual[3];
+  const iniciales = s.usuario.nombre.split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
   const cerrarSesion = () => { api('/auth/salir', {}).catch(() => {}); salir(); };
 
   return (
     <div className="panel">
       <nav>
-        <strong>MesaBot</strong>
+        <strong><Headset />MesaBot</strong>
         {vistas.map(([id, nombre, , Icono]) => (
           <button key={id} className={actual[0] === id ? 'activo' : ''} onClick={() => ir(id)}>
-            <Icono size={18} />{nombre}{insignia[id] > 0 && <em>{insignia[id]}</em>}
+            <Icono />{nombre}{insignia[id] > 0 && <em>{insignia[id]}</em>}
           </button>
         ))}
-        <div className="quien"><span>{s.usuario.nombre}</span><small className={enVivo ? '' : 'error'}>{enVivo ? '● En vivo' : 'Reconectando…'}</small></div>
-        <button onClick={cerrarSesion}><LogOut size={18} />Salir</button>
       </nav>
       <main>
-        <header className="titulo"><h1>{actual[1]}</h1><p className="mut">{actual[2]}</p></header>
+        <header className="superior">
+          <span className="icono"><Icono /></span>
+          <div className="titulo"><h1>{actual[1]}</h1><p>{actual[2]}</p></div>
+          <span className={`pill estado ${enVivo ? 'ok' : 'warn'}`}>{enVivo ? '● En vivo' : 'Reconectando…'}</span>
+          {vistas.some((v) => v[0] === 'tickets') && (
+            <button className="redondo" onClick={() => ir('tickets')} aria-label={`${enCola} tickets en cola`} title="Tickets en cola"><Bell />{enCola > 0 && <em>{enCola}</em>}</button>
+          )}
+          <span className="avatar" aria-hidden="true">{iniciales}</span>
+          <span className="quien"><b>{s.usuario.nombre}</b><small>{ROLES[s.usuario.rol]}</small></span>
+          <button className="redondo" onClick={cerrarSesion} aria-label="Cerrar sesión" title="Salir"><LogOut /></button>
+        </header>
+        <div className="contenido">
         {actual[0] === 'inicio' && <Inicio tickets={tickets} ir={ir} />}
         {actual[0] === 'tickets' && <Tablero tickets={tickets} alAbrir={setAbierto} escribiendo={escribiendo} />}
         {actual[0] === 'visitas' && <Visitas tickets={tickets} alAbrir={setAbierto} />}
@@ -91,6 +104,7 @@ function Panel({ s, salir }) {
         {actual[0] === 'usuarios' && <Usuarios />}
         {actual[0] === 'bot' && <EditorBot />}
         {actual[0] === 'ajustes' && <Ajustes />}
+        </div>
       </main>
       {abierto && <Detalle key={abierto} id={abierto} rol={s.usuario.rol} revision={revision} alCerrar={() => setAbierto(null)} escribiendo={escribiendo} avisarEscribiendo={avisarEscribiendo} />}
     </div>
