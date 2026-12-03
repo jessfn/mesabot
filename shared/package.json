@@ -1,0 +1,11 @@
+{
+  "name": "@mesabot/shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@fontsource-variable/montserrat": "^5.2.0",
+    "@fontsource-variable/noto-sans": "^5.2.0"
+  },
+  "exports": { ".": "./src/index.js", "./theme.css": "./src/theme.css" }
+}

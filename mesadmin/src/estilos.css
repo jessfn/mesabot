@@ -1,0 +1,29 @@
+.panel{display:grid;grid-template-columns:210px minmax(0,1fr);min-height:100%}
+nav{border-right:3px solid var(--oro);background:linear-gradient(180deg,#611232,#450c24);color:#fff;padding:16px;display:flex;flex-direction:column;gap:6px}
+nav strong{font-size:20px;color:var(--oros);margin-bottom:10px}
+nav button{display:flex;gap:10px;align-items:center;background:none;border:0;border-radius:10px;padding:9px 10px;text-align:left}
+nav button:hover{background:#ffffff14}
+nav .activo{background:#ffffff24;font-weight:700}
+nav .error{color:#ffc9c4}
+.quien{margin-top:auto;display:flex;flex-direction:column;padding:0 10px}
+main{padding:20px;min-width:0}
+.indicadores{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.tarjeta{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:var(--sombra)}.indicadores .tarjeta{border-top:3px solid var(--oro)}.indicadores b{color:var(--acc-osc);font-family:'Montserrat Variable',sans-serif}.indicadores b{display:block;font-size:26px;font-variant-numeric:tabular-nums}
+.buscar{margin:16px 0;max-width:420px}
+.columnas{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(200px,1fr);gap:12px;overflow-x:auto;padding-bottom:8px}
+.columnas section{display:flex;flex-direction:column;gap:8px;min-width:0}.columnas h3{margin:0;font-size:14px;color:var(--ok);border-bottom:2px solid var(--oros);padding-bottom:6px}.vacio{font-size:13px;margin:0}
+.ticket{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left}.ticket:hover{border-color:var(--acc)}
+.detalle{background:var(--card);border-radius:16px;width:min(920px,calc(100% - 24px));height:min(640px,92%);display:flex;flex-direction:column;padding:16px;gap:10px;align-self:center}
+.encabezado{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.cuerpo{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:14px}
+.conversacion{display:flex;flex-direction:column;gap:8px;min-height:0}.conversacion form{display:flex;gap:6px}
+.mensajes{flex:1;overflow-y:auto;background:var(--chat);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.msg{align-self:flex-start;max-width:85%;background:var(--card);border-radius:10px;padding:7px 10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg b{display:block;font-size:12px;color:var(--acc)}
+.msg.agente,.msg.tecnico{align-self:flex-end;background:var(--me)}
+.msg.sistema{align-self:center;background:var(--infos);color:var(--info);font-size:12px;font-weight:700}
+aside{overflow-y:auto;display:flex;flex-direction:column;gap:10px;align-items:stretch;font-size:14px}aside .pill{align-self:flex-start}aside h4{margin:6px 0 0}aside ol{margin:0;padding-left:18px}
+.grupo{display:flex;flex-direction:column;gap:6px}
+.editor{display:flex;flex-direction:column;gap:10px;align-items:flex-start;max-width:900px}.editor h2,.editor p{margin:0}
+.editor textarea{height:60vh;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+@media(max-width:760px){.panel{grid-template-columns:minmax(0,1fr);align-content:start}nav{flex-direction:row;flex-wrap:wrap;align-items:center;border-right:0;border-bottom:1px solid var(--line)}nav strong{margin:0}.quien{margin:0 0 0 auto}main{padding:14px}.cuerpo{grid-template-columns:minmax(0,1fr);overflow-y:auto}.conversacion{height:360px}.detalle{height:94%;overflow:hidden}}

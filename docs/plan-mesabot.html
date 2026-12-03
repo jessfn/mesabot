@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan MesaBot</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: columna de lectura ancha, nav fija, demo de teléfono interactiva */
+:root{--bg:#f4f6f8;--card:#fff;--fg:#14202e;--mut:#5b6b7c;--line:#dce2e9;--acc:#0b7a6e;--accs:#e1f2ef;--warn:#9a5b00;--warns:#fff0d6;--info:#2456b8;--infos:#e5edfc;--chat:#ebe6dd;--me:#d4f4c9;--bub:#fff;--ctx:#14202e}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d131a;--card:#151d27;--fg:#e6ecf2;--mut:#93a3b5;--line:#273341;--acc:#3cc3b0;--accs:#12332f;--warn:#f0b450;--warns:#3a2c10;--info:#85abff;--infos:#18274a;--chat:#10171c;--me:#134d3f;--bub:#1f2a35;--ctx:#e6ecf2;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d131a;--card:#151d27;--fg:#e6ecf2;--mut:#93a3b5;--line:#273341;--acc:#3cc3b0;--accs:#12332f;--warn:#f0b450;--warns:#3a2c10;--info:#85abff;--infos:#18274a;--chat:#10171c;--me:#134d3f;--bub:#1f2a35;--ctx:#e6ecf2;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 Manrope,system-ui,sans-serif}
+.wrap{max-width:1040px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{padding-block:44px 20px}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.12;margin:0 0 12px;font-weight:800;letter-spacing:-.02em;text-wrap:balance}
+h2{font-size:23px;margin:0 0 6px;letter-spacing:-.01em}
+h3{font-size:16px;margin:22px 0 8px}
+p{margin:0 0 12px;max-width:70ch}
+.lead{color:var(--mut);font-size:17px}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:18px;overflow-x:auto;padding-block:11px;white-space:nowrap}
+nav a{color:var(--mut);text-decoration:none;font-weight:600;font-size:13px}
+nav a:hover{color:var(--acc)}
+section{padding-block:34px;border-bottom:1px solid var(--line);scroll-margin-top:44px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));margin-top:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.card h3{margin:0 0 6px}.card p,.card ul{margin:0;color:var(--mut);font-size:14px}
+ul{padding-left:18px}
+.dia{background:#fff;color:#14202e;border:1px solid var(--line);border-radius:12px;padding:14px;overflow-x:auto;margin:14px 0}
+.dia pre{margin:0;font:12px/1.5 'JetBrains Mono',monospace;min-width:560px;text-align:center}
+.cap{color:var(--mut);font-size:13px}
+.tbl{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;margin:12px 0}
+table{border-collapse:collapse;width:100%;min-width:560px;font-size:14px}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--mut)}
+tr:last-child td{border:0}
+.pill{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:700;background:var(--accs);color:var(--acc);white-space:nowrap}
+.pill.w{background:var(--warns);color:var(--warn)}.pill.i{background:var(--infos);color:var(--info)}
+svg.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:-4px}
+/* demo */
+.demo{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:28px;align-items:start;margin-top:16px}
+@media(max-width:760px){.demo{grid-template-columns:minmax(0,1fr)}}
+.phone{position:relative;height:640px;border:8px solid #1b232d;border-radius:36px;overflow:hidden;display:flex;flex-direction:column;background:var(--chat)}
+.bar{background:#0b5f56;color:#fff;padding:12px 14px;display:flex;align-items:center;gap:10px}
+.bar b{display:block;line-height:1.2}.bar small{opacity:.85;font-size:12px}
+.av{width:36px;height:36px;border-radius:50%;background:#ffffff2b;display:grid;place-items:center}
+.bar button{margin-left:auto;background:none;border:0;color:#fff;cursor:pointer;padding:6px}
+.off{background:var(--warns);color:var(--warn);font-size:12px;font-weight:700;padding:5px 12px;text-align:center}
+.status{background:var(--card);padding:9px 12px;border-bottom:1px solid var(--line);font-size:12px}
+.steps{display:flex;gap:4px;margin-top:6px}.steps i{flex:1;height:4px;border-radius:4px;background:var(--line)}.steps i.on{background:var(--acc)}
+.msgs{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:6px}
+.m{max-width:85%;padding:8px 11px;border-radius:10px;background:var(--bub);font-size:13.5px;line-height:1.45;box-shadow:0 1px 1px #0002;align-self:flex-start}
+.m.me{align-self:flex-end;background:var(--me)}
+.m.sys{align-self:center;background:var(--infos);color:var(--info);font-size:11.5px;font-weight:700;box-shadow:none}
+.opts{display:flex;flex-direction:column;gap:6px;padding:10px;background:var(--card);border-top:1px solid var(--line);max-height:230px;overflow-y:auto}
+.btn{font:600 13px Manrope,system-ui,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--acc);border-radius:10px;padding:9px 12px;cursor:pointer;display:flex;gap:8px;align-items:center;justify-content:center}
+.btn:hover{border-color:var(--acc)}.btn.p{background:var(--acc);border-color:var(--acc);color:var(--card)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.ov{position:absolute;inset:0;background:#0009;display:flex;align-items:flex-end;z-index:3}
+.sheet{background:var(--card);width:100%;border-radius:18px 18px 0 0;padding:20px;display:flex;flex-direction:column;gap:10px;max-height:90%;overflow-y:auto}
+.sheet h4{margin:0;font-size:17px}.sheet p{margin:0;color:var(--mut);font-size:13.5px}
+.side{display:flex;flex-direction:column;gap:12px;min-width:0}
+/* admin */
+.admin{background:var(--card);border:1px solid var(--line);border-radius:14px;display:grid;grid-template-columns:170px minmax(0,1fr);overflow:hidden;margin-top:14px}
+.admin aside{border-right:1px solid var(--line);padding:14px;display:flex;flex-direction:column;gap:12px;font-size:13px;font-weight:600;color:var(--mut)}
+.admin aside span:first-child{color:var(--acc)}
+.admin main{padding:14px;min-width:0}
+.kpis,.kan{display:grid;gap:10px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi{border:1px solid var(--line);border-radius:10px;padding:10px}.kpi b{font-size:22px;display:block}.kpi span{font-size:12px;color:var(--mut)}
+.kan{margin-top:12px}.col{background:var(--bg);border-radius:10px;padding:8px;font-size:12px}
+.tk{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:8px}.tk small{display:block;color:var(--mut)}
+@media(max-width:720px){.admin{grid-template-columns:minmax(0,1fr)}.admin aside{flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--line)}.kpis,.kan{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <span class="pill">Propuesta para aprobación</span>
+  <h1>MesaBot: mesa de servicio con chatbot que funciona sin internet</h1>
+  <p class="lead">Una app instalable en el celular (PWA) donde la persona reporta su problema en un chat parecido a WhatsApp, y un panel administrativo donde el equipo ve y atiende todos los casos.</p>
+</header>
+<nav><div class="wrap">
+<a href="#niveles">Niveles</a><a href="#demo">Demo</a><a href="#flujos">Flujos</a><a href="#estados">Estados</a><a href="#offline">Sin internet</a><a href="#datos">Datos</a><a href="#panel">Panel</a><a href="#popups">Popups</a><a href="#tecnica">Técnica</a><a href="#fases">Fases</a><a href="#dudas">Decisiones</a>
+</div></nav>
+<div class="wrap">
+
+<section id="niveles">
+<h2>Tres niveles de atención</h2>
+<p>Cada problema sube de nivel solo si el anterior no lo resolvió.</p>
+<div class="grid">
+<div class="card"><span class="pill">Nivel 0</span><h3>Chatbot</h3><p>Preguntas con opciones, pasos guiados y solución de casos sencillos. Funciona con y sin internet.</p></div>
+<div class="card"><span class="pill i">Nivel 1 · Fase 1</span><h3>Mesa de servicio</h3><p>Un agente recibe el ticket con todo el diagnóstico ya contestado y atiende por el mismo chat. Requiere internet.</p></div>
+<div class="card"><span class="pill w">Nivel 2</span><h3>Soporte en sitio</h3><p>Si hay falla física o estructural, el agente escala a un técnico que agenda visita, revisa el equipo y documenta el cierre.</p></div>
+</div>
+<h3>Roles</h3>
+<div class="tbl"><table>
+<tr><th>Rol</th><th>Usa</th><th>Puede</th></tr>
+<tr><td><b>Usuario</b></td><td>App móvil</td><td>Chatear, crear tickets, ver estatus, confirmar solución, calificar</td></tr>
+<tr><td><b>Agente de mesa</b></td><td>Panel</td><td>Tomar tickets, responder, cambiar estatus, escalar a técnico</td></tr>
+<tr><td><b>Técnico</b></td><td>Panel o app</td><td>Ver visitas asignadas, registrar diagnóstico, fotos y cierre</td></tr>
+<tr><td><b>Supervisor</b></td><td>Panel</td><td>Ver todo, reasignar, métricas, tiempos de atención</td></tr>
+<tr><td><b>Administrador</b></td><td>Panel</td><td>Usuarios, categorías, editar y publicar el árbol del chatbot</td></tr>
+</table></div>
+</section>
+
+<section id="demo">
+<h2>Demo interactiva de la app</h2>
+<p>Toque las opciones. Use el botón de la antena para simular que se va el internet.</p>
+<div class="demo">
+<div class="phone">
+  <div class="bar"><span class="av"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4M9 13v1M15 13v1"/></svg></span><div><b>MesaBot</b><small id="net">En línea</small></div>
+  <button id="wifi" aria-label="Simular conexión"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 20h.01M2 9a15 15 0 0 1 20 0"/></svg></button></div>
+  <div class="off" id="off" hidden>Sin internet · el asistente sigue respondiendo</div>
+  <div class="status" id="status"></div>
+  <div class="msgs" id="msgs" aria-live="polite"></div>
+  <div class="opts" id="opts"></div>
+  <div class="ov" id="ov" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+</div>
+<div class="side">
+<div class="card"><h3>Un solo chat, varios tickets</h3><p>La conversación nunca se borra. Cada problema abre un ticket con su folio (MS-0001, MS-0002) y un separador en el chat. Al finalizar uno, aparece “Solicitar otra ayuda”.</p></div>
+<div class="card"><h3>Estatus siempre visible</h3><p>La franja superior muestra folio, estado y avance. Aparece solo cuando hay un ticket abierto.</p></div>
+<div class="card"><h3>Se siente como WhatsApp</h3><p>Burbujas, hora, palomitas de enviado y leído, indicador “escribiendo…”, fotos, notas de voz y notificaciones. Barra inferior: Chat, Mis tickets, Perfil.</p></div>
+<div class="card"><h3>Estilo premium</h3><p>Iconos de una sola librería (Lucide), tema claro y oscuro, animaciones cortas, botones grandes y diseño adaptable a celular, tableta y escritorio.</p></div>
+</div>
+</div>
+</section>
+
+<section id="flujos">
+<h2>Flujo general de un problema</h2>
+<div class="dia"><pre class="mermaid">
+flowchart TD
+A([Usuario abre el chat]) --> B[Elige categoría]
+B --> C[Responde preguntas con opciones]
+C --> D[Bot propone pasos de solución]
+D --> E{¿Se resolvió?}
+E -- Sí --> F([Finalizado por el bot])
+E -- No --> G{¿Quedan más pasos?}
+G -- Sí --> D
+G -- No --> H{¿Hay internet?}
+H -- No --> I[Guarda el caso en el celular]
+I -- vuelve la señal --> J
+H -- Sí --> J[Ticket en cola de la mesa]
+J --> K[Agente toma el ticket]
+K --> L{¿Se resuelve remoto?}
+L -- Sí --> M[Usuario confirma]
+L -- No --> N[Escala a técnico y agenda visita]
+N --> O[Revisión o reparación]
+O --> M
+M -- No quedó --> K
+M -- Confirmado --> P([Finalizado y calificado])
+</pre></div>
+<h3>Ejemplo de árbol del chatbot</h3>
+<div class="dia"><pre class="mermaid">
+flowchart LR
+R[¿Qué falla?] --> C[Computadora]
+R --> I[Internet]
+R --> P[Impresora]
+C --> C1[No enciende]
+C --> C2[Está lenta]
+C1 --> C3{¿Prende alguna luz?}
+C3 -- No --> C4[Revisar cable y contacto]
+C3 -- Sí --> C5[Revisar monitor]
+C4 --> X{¿Funcionó?}
+C5 --> X
+X -- No --> T[Escalar a la mesa]
+X -- Sí --> OK([Resuelto])
+</pre></div>
+<p class="cap">El administrador edita estas preguntas desde el panel, sin programar. Cada publicación crea una versión nueva que los celulares descargan.</p>
+</section>
+
+<section id="estados">
+<h2>Estatus del ticket</h2>
+<div class="dia"><pre class="mermaid">
+stateDiagram-v2
+[*] --> Diagnostico
+Diagnostico --> Finalizado: resuelto por bot
+Diagnostico --> PendienteEnvio: sin internet
+PendienteEnvio --> EnCola: sincroniza
+Diagnostico --> EnCola: pide agente
+EnCola --> EnRevision: agente lo toma
+EnRevision --> EsperandoUsuario: falta información
+EsperandoUsuario --> EnRevision: responde
+EnRevision --> VisitaProgramada: falla física
+VisitaProgramada --> EnReparacion: técnico inicia
+EnReparacion --> PorConfirmar
+EnRevision --> PorConfirmar
+PorConfirmar --> Finalizado: usuario confirma
+PorConfirmar --> EnRevision: sigue fallando
+Finalizado --> [*]
+EnCola --> Cancelado: usuario cancela
+</pre></div>
+<div class="tbl"><table>
+<tr><th>Ve el usuario</th><th>Significa</th><th>Quién lo mueve</th></tr>
+<tr><td><span class="pill i">Diagnóstico</span></td><td>El bot está preguntando</td><td>Sistema</td></tr>
+<tr><td><span class="pill w">Pendiente de envío</span></td><td>Guardado en el celular, sin señal</td><td>Sistema</td></tr>
+<tr><td><span class="pill i">En cola</span></td><td>Esperando agente</td><td>Sistema</td></tr>
+<tr><td><span class="pill i">En revisión</span></td><td>Un agente lo está atendiendo</td><td>Agente</td></tr>
+<tr><td><span class="pill w">Esperando tu respuesta</span></td><td>Se necesita un dato o foto</td><td>Agente</td></tr>
+<tr><td><span class="pill w">Visita programada / En reparación</span></td><td>Soporte en sitio</td><td>Técnico</td></tr>
+<tr><td><span class="pill">Por confirmar</span></td><td>Se pide validar la solución (cierre automático a las 48 h)</td><td>Usuario</td></tr>
+<tr><td><span class="pill">Finalizado</span></td><td>Cerrado; otro problema crea otro folio</td><td>Usuario o sistema</td></tr>
+</table></div>
+</section>
+
+<section id="offline">
+<h2>Sin internet y actualización al instante</h2>
+<div class="dia"><pre class="mermaid">
+sequenceDiagram
+participant U as Usuario
+participant A as App en el celular
+participant S as Servidor
+participant P as Panel
+Note over A: Sin internet
+U->>A: Reporta problema
+A->>A: Bot local responde y guarda en el celular
+U->>A: No se resolvió
+A-->>U: Popup: se necesita internet para un agente
+Note over A,S: Regresa la señal
+A->>S: Envía cola pendiente
+S-->>P: Ticket nuevo en tiempo real
+P->>S: Agente cambia estatus
+S-->>A: Estatus y mensaje al instante
+A-->>U: Notificación
+</pre></div>
+<div class="grid">
+<div class="card"><h3>Qué funciona sin señal</h3><ul><li>Abrir la app</li><li>Chatbot completo con su árbol</li><li>Ver historial y último estatus conocido</li><li>Redactar un caso que queda en cola</li></ul></div>
+<div class="card"><h3>Qué requiere internet</h3><ul><li>Hablar con un agente (el botón se desactiva)</li><li>Estatus en vivo y notificaciones</li><li>Primer inicio de sesión e instalación</li></ul></div>
+<div class="card"><h3>Actualizaciones</h3><ul><li><b>Datos y mensajes:</b> en segundos por conexión en tiempo real</li><li><b>Árbol del bot:</b> se descarga al publicarse</li><li><b>La app:</b> detecta versión nueva y se recarga sin perder lo escrito</li><li>Quien esté sin señal se actualiza al reconectarse</li></ul></div>
+<div class="card"><h3>Límite en iPhone</h3><p>iOS no sincroniza en segundo plano: lo pendiente se envía al abrir la app. Las notificaciones requieren instalarla en la pantalla de inicio (iOS 16.4 o posterior).</p></div>
+</div>
+</section>
+
+<section id="datos">
+<h2>Modelo de datos y relaciones</h2>
+<div class="dia"><pre class="mermaid">
+erDiagram
+AREA ||--o{ USUARIO : agrupa
+USUARIO ||--|| CONVERSACION : tiene
+USUARIO ||--o{ TICKET : reporta
+USUARIO ||--o{ EQUIPO : usa
+CONVERSACION ||--o{ MENSAJE : contiene
+CONVERSACION ||--o{ TICKET : agrupa
+TICKET ||--o{ MENSAJE : etiqueta
+TICKET ||--o{ HISTORIAL_ESTADO : registra
+TICKET ||--o{ ADJUNTO : incluye
+TICKET ||--o{ VISITA : requiere
+TICKET ||--o| CALIFICACION : recibe
+TICKET }o--|| CATEGORIA : clasifica
+TICKET }o--o| USUARIO : asignado_a
+TICKET }o--o| EQUIPO : afecta
+CATEGORIA ||--o{ NODO_BOT : tiene
+VERSION_BOT ||--o{ NODO_BOT : publica
+NODO_BOT ||--o{ OPCION_BOT : ofrece
+TICKET ||--o{ RESPUESTA_BOT : guarda
+NODO_BOT ||--o{ RESPUESTA_BOT : origina
+TICKET {
+ uuid id
+ string folio
+ string estado
+ string prioridad
+ int nivel
+ datetime creado
+ datetime cerrado
+}
+MENSAJE {
+ uuid id
+ uuid ticket_id
+ string autor
+ string texto
+ string sincronizacion
+}
+USUARIO {
+ uuid id
+ string nombre
+ string rol
+}
+</pre></div>
+<p class="cap">Los identificadores se generan en el celular (UUID) para crear registros sin señal sin duplicarlos. El folio visible lo asigna el servidor al sincronizar; mientras tanto se muestra uno provisional.</p>
+</section>
+
+<section id="panel">
+<h2>Panel administrativo</h2>
+<div class="admin">
+<aside><span>Tablero</span><span>Tickets</span><span>Visitas</span><span>Editor del bot</span><span>Usuarios y equipos</span><span>Reportes</span></aside>
+<main>
+<div class="kpis"><div class="kpi"><b>12</b><span>Abiertos</span></div><div class="kpi"><b>4</b><span>En cola</span></div><div class="kpi"><b>61%</b><span>Resueltos por bot</span></div><div class="kpi"><b>18 min</b><span>Primera respuesta</span></div></div>
+<div class="kan">
+<div class="col"><b>En cola</b><div class="tk">MS-0042<small>Sin internet · Contabilidad</small><span class="pill w">Alta</span></div></div>
+<div class="col"><b>En revisión</b><div class="tk">MS-0039<small>Correo no abre · Ventas</small><span class="pill i">Media</span></div></div>
+<div class="col"><b>Visita</b><div class="tk">MS-0035<small>PC no enciende · Almacén</small><span class="pill w">Alta</span></div></div>
+<div class="col"><b>Finalizado</b><div class="tk">MS-0031<small>Impresora atascada · RH</small><span class="pill">Cerrado</span></div></div>
+</div>
+</main></div>
+<p class="cap">Cifras y tickets de ejemplo. Al abrir un ticket: chat a la izquierda; datos del usuario, equipo, respuestas dadas al bot, historial y botones de escalar o cerrar a la derecha.</p>
+<h3>Tiempos de atención sugeridos</h3>
+<div class="tbl"><table>
+<tr><th>Prioridad</th><th>Ejemplo</th><th>Primera respuesta</th><th>Solución objetivo</th></tr>
+<tr><td><span class="pill w">Crítica</span></td><td>Un área completa detenida</td><td>15 min</td><td>4 h</td></tr>
+<tr><td><span class="pill w">Alta</span></td><td>Una persona no puede trabajar</td><td>30 min</td><td>8 h hábiles</td></tr>
+<tr><td><span class="pill i">Media</span></td><td>Falla con alternativa</td><td>2 h</td><td>2 días</td></tr>
+<tr><td><span class="pill">Baja</span></td><td>Solicitud o duda</td><td>8 h</td><td>5 días</td></tr>
+</table></div>
+</section>
+
+<section id="popups">
+<h2>Catálogo de popups y avisos</h2>
+<div class="tbl"><table>
+<tr><th>Popup</th><th>Cuándo aparece</th><th>Acciones</th></tr>
+<tr><td>Instalar app</td><td>Primera visita desde el navegador</td><td>Instalar · Ahora no</td></tr>
+<tr><td>Activar notificaciones</td><td>Al crear el primer ticket</td><td>Activar · Después</td></tr>
+<tr><td>Sin conexión</td><td>Pide agente sin señal</td><td>Enviar al reconectar · Seguir con el bot</td></tr>
+<tr><td>Conexión recuperada</td><td>Se envía la cola</td><td>Aviso breve</td></tr>
+<tr><td>Confirmar escalamiento</td><td>El bot no resolvió</td><td>Hablar con agente · Cancelar</td></tr>
+<tr><td>Ticket abierto existente</td><td>Pide otra ayuda con uno activo</td><td>Continuar el actual · Crear otro</td></tr>
+<tr><td>Visita programada</td><td>Técnico asigna fecha</td><td>Aceptar · Pedir otro horario</td></tr>
+<tr><td>¿Quedó resuelto?</td><td>Estado por confirmar</td><td>Sí, cerrar · Sigue fallando</td></tr>
+<tr><td>Calificar atención</td><td>Al finalizar</td><td>1 a 5 estrellas y comentario</td></tr>
+<tr><td>Nueva versión</td><td>Se publicó un cambio</td><td>Actualiza sola y avisa</td></tr>
+</table></div>
+</section>
+
+<section id="tecnica">
+<h2>Arquitectura y tecnología recomendada</h2>
+<div class="dia"><pre class="mermaid">
+flowchart LR
+subgraph Celular
+ UI[PWA React] --> BOT[Motor del bot]
+ BOT --> DB[(IndexedDB)]
+ SW[Service Worker] --> UI
+ DB --> Q[Cola de envío]
+end
+subgraph Nube
+ API[API y permisos] --> PG[(PostgreSQL)]
+ RT[Tiempo real]
+ ST[(Archivos)]
+ PUSH[Notificaciones push]
+ PG --> RT
+ PG --> PUSH
+end
+Q -- con internet --> API
+RT --> UI
+PUSH --> SW
+API --> ST
+ADM[Panel web] --> API
+RT --> ADM
+</pre></div>
+<div class="tbl"><table>
+<tr><th>Pieza</th><th>Propuesta</th><th>Para qué</th></tr>
+<tr><td>App y panel</td><td>React, TypeScript, Vite, Tailwind</td><td>Un solo código base, adaptable</td></tr>
+<tr><td>Modo sin internet</td><td>vite-plugin-pwa (Workbox) y Dexie</td><td>Caché de la app, datos locales y cola</td></tr>
+<tr><td>Servidor</td><td>Supabase (PostgreSQL, sesión, tiempo real, archivos)</td><td>Menos infraestructura que mantener; se puede alojar en servidor propio</td></tr>
+<tr><td>Chatbot</td><td>Árbol de decisión en JSON versionado</td><td>Predecible, sin costo por mensaje y funciona sin señal</td></tr>
+<tr><td>Iconos</td><td>Lucide</td><td>Estilo uniforme</td></tr>
+</table></div>
+<h3>Seguridad</h3>
+<ul><li>Cada usuario ve solo sus tickets, con reglas aplicadas en la base de datos.</li><li>HTTPS, sesiones con caducidad y bitácora de cambios de estatus.</li><li>No se piden contraseñas por el chat; los datos locales se borran al cerrar sesión.</li></ul>
+<h3>Mejora futura</h3>
+<p>Con internet se puede sumar inteligencia artificial para entender texto libre y sugerir soluciones al agente. El árbol seguiría siendo el respaldo sin conexión.</p>
+</section>
+
+<section id="fases">
+<h2>Plan de trabajo</h2>
+<p>Estimación inicial para una persona desarrolladora de tiempo completo; se ajusta al confirmar el alcance.</p>
+<div class="tbl"><table>
+<tr><th>Fase</th><th>Entregable</th><th>Semanas</th><th>Listo cuando</th></tr>
+<tr><td>0 · Diseño</td><td>Catálogo de problemas, árbol del bot, prototipo</td><td>2</td><td>El jefe aprueba pantallas y flujo</td></tr>
+<tr><td>1 · Mesa de servicio</td><td>Acceso, chat, bot, tickets, estatus, panel de agente</td><td>5</td><td>Un caso va de reporte a cierre</td></tr>
+<tr><td>2 · Sin internet</td><td>Instalación, bot local, cola, actualización automática</td><td>3</td><td>Pasa pruebas en modo avión en Android y iPhone</td></tr>
+<tr><td>3 · Soporte en sitio</td><td>Técnicos, agenda, equipos, fotos, reporte de visita</td><td>3</td><td>Una visita queda documentada</td></tr>
+<tr><td>4 · Gestión</td><td>Editor visual del bot, métricas, tiempos, notificaciones</td><td>3</td><td>El administrador publica un cambio solo</td></tr>
+<tr><td>5 · Piloto</td><td>Prueba con un área, ajustes, capacitación</td><td>2</td><td>Se aprueba el despliegue general</td></tr>
+</table></div>
+<p><b>Total aproximado: 18 semanas.</b> El modo sin internet se diseña desde la fase 1 (identificadores y datos locales) para no rehacer nada.</p>
+<h3>Cómo se mide el éxito</h3>
+<ul><li>Porcentaje de casos resueltos por el bot</li><li>Tiempo de primera respuesta y de solución</li><li>Tickets reabiertos</li><li>Calificación promedio</li></ul>
+</section>
+
+<section id="dudas" style="border:0">
+<h2>Decisiones por confirmar</h2>
+<ol>
+<li>¿Los usuarios son empleados internos o clientes externos? ¿Cuántos?</li>
+<li>¿Cómo inician sesión: correo de la empresa, número de empleado u otro?</li>
+<li>¿Cuáles son los 10 problemas más frecuentes? Con ellos se arma el primer árbol.</li>
+<li>¿Horario de la mesa y qué ve el usuario fuera de él?</li>
+<li>¿Servidor en la nube o dentro de la empresa?</li>
+<li>Sin señal, ¿se permite dejar el caso en cola (propuesto) o solo se muestra que se requiere internet?</li>
+</ol>
+</section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"></script>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+var online=true,n=0,t=null,node='start';
+function msg(text,c){var d=document.createElement('div');d.className='m '+(c||'');d.textContent=text;$('msgs').appendChild(d);$('msgs').scrollTop=1e9}
+function status(){
+ if(!t){$('status').textContent='Sin tickets abiertos';return}
+ $('status').innerHTML='<b>'+t.f+'</b> · '+t.s+'<div class="steps">'+[1,2,3,4].map(function(i){return '<i class="'+(i<=t.p?'on':'')+'"></i>'}).join('')+'</div>';
+}
+function set(s,p){t.s=s;t.p=p;msg(t.f+' · '+s,'sys');status()}
+function opts(list){$('opts').innerHTML='';list.forEach(function(o){var b=document.createElement('button');b.className='btn'+(o[2]?' p':'');b.textContent=o[0];b.onclick=function(){if(!o[3])msg(o[0],'me');o[1]()};$('opts').appendChild(b)})}
+function popup(title,body,list){$('sheet').innerHTML='<h4></h4><p></p>';$('sheet').children[0].textContent=title;$('sheet').children[1].textContent=body;list.forEach(function(o){var b=document.createElement('button');b.className='btn'+(o[2]?' p':'');b.textContent=o[0];b.onclick=function(){$('ov').hidden=true;o[1]()};$('sheet').appendChild(b)});$('ov').hidden=false;$('sheet').querySelector('button').focus({preventScroll:true})}
+var go={
+ start:function(){node='start';msg('Hola, soy MesaBot. ¿Necesitas ayuda?');opts([['Solicitar ayuda',go.open,1]])},
+ open:function(){node='cat';n++;t={f:'MS-000'+n};set('Diagnóstico',1);msg('¿Con qué tienes el problema?');opts([['Computadora',function(){go.q('¿La computadora enciende alguna luz?','Revisa que el cable de corriente esté firme y prueba otro contacto.')}],['Internet',function(){go.q('¿Otras personas cerca tienen internet?','Apaga y enciende el WiFi del equipo y vuelve a conectarte.')}],['Impresora',function(){go.q('¿La impresora muestra algún error?','Apágala, retira papel atorado y enciéndela de nuevo.')}]])},
+ q:function(q,fix){node='q';msg(q);var next=function(){node='fix';msg('Prueba esto: '+fix);msg('¿Se resolvió?');opts([['Sí, quedó',go.done,1],['No, sigue igual',go.fail]])};opts([['Sí',next],['No',next]])},
+ fail:function(){node='fail';msg('Puedo pasarte con una persona de la mesa de servicio.');opts([['Hablar con un agente',go.ask,1],['Cerrar sin agente',go.done]])},
+ ask:function(){if(!online){popup('Sin conexión','Para hablar con un agente se necesita internet. Puedo guardar tu caso y enviarlo cuando vuelva la señal.',[['Enviar al reconectar',function(){set('Pendiente de envío',1);node='pend';opts([['Esperando señal (toca la antena)',function(){popup('Aún sin conexión','Activa tu internet para enviar el caso.',[['Entendido',function(){}]])},0,1]])},1],['Seguir con el bot',go.fail]]);return}popup('¿Pasar con un agente?','Se enviarán tus respuestas para que no las repitas.',[['Sí, enviar',go.queue,1],['Cancelar',go.fail]])},
+ queue:function(){node='agent';set('En cola',2);msg('Un agente te atenderá en breve.');opts([['Simular: agente responde',go.agent,0,1]])},
+ agent:function(){set('En revisión',3);msg('Agente: ya revisé tu caso. Parece una falla del equipo.');opts([['Simular: requiere visita',go.visit,0,1],['Simular: solucionado remoto',go.confirm,0,1]])},
+ visit:function(){popup('Visita programada','Soporte en sitio revisará tu equipo mañana a las 10:00 (ejemplo).',[['Aceptar',function(){set('Visita programada',3);opts([['Simular: reparación terminada',go.confirm,0,1]])},1],['Pedir otro horario',go.visit]])},
+ confirm:function(){set('Por confirmar',3);popup('¿Quedó resuelto?','Confirma para cerrar el ticket.',[['Sí, cerrar',go.done,1],['Sigue fallando',go.agent]])},
+ done:function(){node='done';set('Finalizado',4);msg('Listo. Si tienes otro problema, abre una nueva solicitud.');opts([['Solicitar otra ayuda',go.open,1]])}
+};
+$('wifi').onclick=function(){online=!online;$('off').hidden=online;$('net').textContent=online?'En línea':'Sin conexión';if(online){msg('Conexión recuperada','sys');if(node==='pend')go.queue()}};
+status();go.start();
+if(window.mermaid){mermaid.initialize({startOnLoad:false,theme:'base',securityLevel:'strict',themeVariables:{primaryColor:'#e1f2ef',primaryBorderColor:'#0b7a6e',primaryTextColor:'#14202e',lineColor:'#5b6b7c',secondaryColor:'#e5edfc',tertiaryColor:'#f4f6f8',textColor:'#14202e',fontSize:'14px'}});
+(document.fonts?document.fonts.ready:Promise.resolve()).then(function(){mermaid.run()})}
+})();
+</script>
+</body>
+</html>

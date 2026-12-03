@@ -1,0 +1,8 @@
+import { fileURLToPath } from 'node:url';
+import { crearApp } from './app.js';
+
+const puerto = Number(process.env.PORT) || 4000;
+const host = process.env.HOST || '127.0.0.1';
+const rutaDb = process.env.DB || fileURLToPath(new URL('../data/mesabot.db', import.meta.url));
+
+crearApp(rutaDb).http.listen(puerto, host, () => console.log(`API MesaBot en http://${host}:${puerto}`));
