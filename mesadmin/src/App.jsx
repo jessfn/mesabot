@@ -83,6 +83,7 @@ function Panel({ s, salir }) {
             <Icono />{nombre}{insignia[id] > 0 && <em>{insignia[id]}</em>}
           </button>
         ))}
+        <button className="salir" onClick={cerrarSesion} aria-label="Cerrar sesión" title="Cerrar sesión"><LogOut /></button>
       </nav>
       <main>
         <header className="superior">
@@ -94,7 +95,6 @@ function Panel({ s, salir }) {
           )}
           <span className="avatar" aria-hidden="true">{iniciales}</span>
           <span className="quien"><b>{s.usuario.nombre}</b><small>{ROLES[s.usuario.rol]}</small></span>
-          <button className="redondo" onClick={cerrarSesion} aria-label="Cerrar sesión" title="Salir"><LogOut /></button>
         </header>
         <div className="contenido">
         {actual[0] === 'inicio' && <Inicio tickets={tickets} ir={ir} />}
