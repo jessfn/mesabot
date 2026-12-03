@@ -29,3 +29,5 @@ input,textarea,select{background:var(--card);border:1px solid var(--line);border
 .login h1{color:var(--acc-osc);margin:0;font-size:22px;display:flex;align-items:center;gap:10px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto!important}}
 h1,h2,h3,h4,strong,header b{font-family:'Montserrat Variable',system-ui,sans-serif;letter-spacing:-.01em}
+/* Fondo de conversación estilo mensajería, con dibujos propios de soporte técnico */
+div.mensajes{background:#efeae2 url('./fondo-chat.svg') repeat;background-size:240px}
