@@ -3,5 +3,6 @@ dist/
 dev-dist/
 backend/data/
 .env
+.env.*
 *.log
 .claude/

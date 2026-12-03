@@ -1,0 +1,18 @@
+[Unit]
+Description=MesaBot API
+After=network.target postgresql.service
+
+[Service]
+User=www-data
+WorkingDirectory=/var/www/mesabot/backend
+# systemd lee el archivo como root y entrega las variables al proceso
+EnvironmentFile=/var/www/mesabot/backend/.env
+ExecStart=__NODE__ src/server.js
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,21 @@
+CREATE TABLE IF NOT EXISTS usuarios(
+  id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY, nombre TEXT NOT NULL, correo TEXT NOT NULL UNIQUE,
+  rol TEXT NOT NULL CHECK (rol IN ('usuario','agente','tecnico','admin')), area TEXT, clave TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS sesiones(
+  token TEXT PRIMARY KEY, usuario_id INTEGER NOT NULL REFERENCES usuarios(id), expira BIGINT NOT NULL);
+CREATE TABLE IF NOT EXISTS tickets(
+  id TEXT PRIMARY KEY, numero INTEGER GENERATED ALWAYS AS IDENTITY UNIQUE, usuario_id INTEGER NOT NULL REFERENCES usuarios(id),
+  categoria TEXT NOT NULL, prioridad TEXT NOT NULL, estado TEXT NOT NULL,
+  resuelto_por_bot BOOLEAN NOT NULL DEFAULT FALSE, asignado_id INTEGER REFERENCES usuarios(id),
+  visita TEXT, calificacion INTEGER, creado BIGINT NOT NULL, actualizado BIGINT NOT NULL);
+CREATE TABLE IF NOT EXISTS mensajes(
+  id TEXT PRIMARY KEY, usuario_id INTEGER NOT NULL REFERENCES usuarios(id), ticket_id TEXT REFERENCES tickets(id),
+  autor TEXT NOT NULL, nombre TEXT, texto TEXT NOT NULL, creado BIGINT NOT NULL);
+CREATE TABLE IF NOT EXISTS historial(
+  id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY, ticket_id TEXT NOT NULL REFERENCES tickets(id), estado TEXT NOT NULL,
+  actor_id INTEGER NOT NULL REFERENCES usuarios(id), creado BIGINT NOT NULL);
+CREATE TABLE IF NOT EXISTS bot_versiones(
+  version INTEGER PRIMARY KEY, arbol TEXT NOT NULL, creado BIGINT NOT NULL);
+CREATE INDEX IF NOT EXISTS mensajes_usuario ON mensajes(usuario_id, creado);
+CREATE INDEX IF NOT EXISTS mensajes_ticket ON mensajes(ticket_id);
+CREATE INDEX IF NOT EXISTS tickets_usuario ON tickets(usuario_id);

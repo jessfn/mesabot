@@ -1,10 +1,11 @@
+export const API = import.meta.env.VITE_API_URL || '';
 import { leerMeta } from './db.js';
 
 export async function api(ruta, body) {
   const sesion = await leerMeta('sesion');
   let res;
   try {
-    res = await fetch(`/api${ruta}`, {
+    res = await fetch(`${API}/api${ruta}`, {
       method: body ? 'POST' : 'GET',
       headers: { 'content-type': 'application/json', ...(sesion && { authorization: `Bearer ${sesion.token}` }) },
       body: body && JSON.stringify(body),

@@ -5,7 +5,7 @@ import Login from './components/Login.jsx';
 import Tablero from './components/Tablero.jsx';
 import Detalle from './components/Detalle.jsx';
 import EditorBot from './components/EditorBot.jsx';
-import { api, sesion } from './lib/api.js';
+import { API, api, sesion } from './lib/api.js';
 
 export default function App() {
   const [s, setS] = useState(sesion.leer);
@@ -22,7 +22,7 @@ function Panel({ s, salir }) {
   const [enVivo, setEnVivo] = useState(false);
 
   useEffect(() => {
-    const socket = io({ auth: { token: s.token } });
+    const socket = io(API, { auth: { token: s.token } });
     const refrescar = () => {
       setRevision((r) => r + 1);
       api('/tickets').then(setTickets).catch((e) => e.status === 401 && salir());

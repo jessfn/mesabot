@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
 import { db, guardarMeta, leerMeta } from './db.js';
-import { api } from './api.js';
+import { API, api } from './api.js';
 
 // `pendiente: 1` marca lo creado en el celular que el servidor todavía no tiene.
 const paraEnviar = (t) => t.pendiente && (t.estado === 'pendiente_envio' || t.estado === 'finalizado');
@@ -44,7 +44,7 @@ async function traerBot() {
 export function useConexion(token, alExpirar) {
   const [enLinea, setEnLinea] = useState(false);
   useEffect(() => {
-    const socket = io({ auth: { token }, autoConnect: false, reconnectionDelayMax: 5000 });
+    const socket = io(API, { auth: { token }, autoConnect: false, reconnectionDelayMax: 5000 });
     const refrescar = () => Promise.all([sincronizar(), traerBot()])
       .catch((e) => { if (e.status === 401) alExpirar(); });
     socket.on('connect', () => { setEnLinea(true); refrescar(); });

@@ -19,7 +19,7 @@ export default defineConfig({
         display: 'standalone', start_url: '/', theme_color: '#611232', background_color: '#611232',
         icons: [{ src: 'icono.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }]
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,woff2}'], navigateFallbackDenylist: [/^\/api/, /^\/socket\.io/] }
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,woff2}'], navigateFallbackDenylist: [/^\/api/, /^\/socket\.io/, /^\/administracion/] }
     })
   ],
   server: { port: 5173, strictPort: true, proxy },

@@ -10,45 +10,45 @@ export function crearRutas({ db, auth, tickets, avisarBot }) {
 
   r.get('/salud', (_req, res) => res.json({ ok: true }));
 
-  r.post('/auth/entrar', (req, res) => res.json(auth.entrar(req.body?.correo, req.body?.clave)));
-  r.post('/auth/salir', sesion, (req, res) => { auth.salir(req.token); res.json({ ok: true }); });
+  r.post('/auth/entrar', async (req, res) => res.json(await auth.entrar(req.body?.correo, req.body?.clave)));
+  r.post('/auth/salir', sesion, async (req, res) => { await auth.salir(req.token); res.json({ ok: true }); });
 
   // App móvil
-  r.get('/mi/estado', usuario, (req, res) => res.json(tickets.deUsuario(req.usuario.id)));
-  r.post('/mi/sync', usuario, (req, res) => {
-    tickets.sincronizar(req.usuario, req.body || {});
-    res.json(tickets.deUsuario(req.usuario.id));
+  r.get('/mi/estado', usuario, async (req, res) => res.json(await tickets.deUsuario(req.usuario.id)));
+  r.post('/mi/sync', usuario, async (req, res) => {
+    await tickets.sincronizar(req.usuario, req.body || {});
+    res.json(await tickets.deUsuario(req.usuario.id));
   });
-  r.post('/tickets/:id/calificar', usuario, (req, res) => {
-    tickets.calificar(req.usuario, req.params.id, req.body?.estrellas);
+  r.post('/tickets/:id/calificar', usuario, async (req, res) => {
+    await tickets.calificar(req.usuario, req.params.id, req.body?.estrellas);
     res.json({ ok: true });
   });
 
   // Compartidas y panel
-  r.post('/tickets/:id/accion', sesion, (req, res) => {
-    tickets.accion(req.usuario, req.params.id, req.body?.accion, req.body);
+  r.post('/tickets/:id/accion', sesion, async (req, res) => {
+    await tickets.accion(req.usuario, req.params.id, req.body?.accion, req.body);
     res.json({ ok: true });
   });
-  r.get('/tickets', staff, (req, res) => res.json(tickets.listar(req.usuario)));
-  r.get('/tickets/:id', staff, (req, res) => res.json(tickets.detalle(req.usuario, req.params.id)));
-  r.post('/tickets/:id/mensajes', staff, (req, res) => {
-    tickets.responder(req.usuario, req.params.id, req.body?.texto);
+  r.get('/tickets', staff, async (req, res) => res.json(await tickets.listar(req.usuario)));
+  r.get('/tickets/:id', staff, async (req, res) => res.json(await tickets.detalle(req.usuario, req.params.id)));
+  r.post('/tickets/:id/mensajes', staff, async (req, res) => {
+    await tickets.responder(req.usuario, req.params.id, req.body?.texto);
     res.json({ ok: true });
   });
 
   // Chatbot
-  const botActual = () => {
-    const v = db.prepare('SELECT * FROM bot_versiones ORDER BY version DESC LIMIT 1').get();
+  const botActual = async () => {
+    const v = (await db.query('SELECT * FROM bot_versiones ORDER BY version DESC LIMIT 1')).rows[0];
     return { version: v.version, arbol: JSON.parse(v.arbol) };
   };
-  r.get('/bot', sesion, (_req, res) => res.json(botActual()));
-  r.post('/bot', auth.requerir('admin'), (req, res) => {
+  r.get('/bot', sesion, async (_req, res) => res.json(await botActual()));
+  r.post('/bot', auth.requerir('admin'), async (req, res) => {
     const errores = validarArbol(req.body?.arbol);
     if (errores.length) throw new HttpError(400, errores.slice(0, 5).join(' '));
-    db.prepare('INSERT INTO bot_versiones VALUES (?, ?, ?)')
-      .run(botActual().version + 1, JSON.stringify(req.body.arbol), Date.now());
+    await db.query('INSERT INTO bot_versiones SELECT MAX(version) + 1, $1, $2 FROM bot_versiones',
+      [JSON.stringify(req.body.arbol), Date.now()]);
     avisarBot();
-    res.json(botActual());
+    res.json(await botActual());
   });
 
   return r;

@@ -7,6 +7,7 @@ const proxy = {
 };
 
 export default defineConfig({
+  base: '/administracion/',
   plugins: [react()],
   server: { port: 5174, strictPort: true, proxy },
   preview: { port: 4174, strictPort: true, proxy }

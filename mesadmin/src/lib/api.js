@@ -1,3 +1,4 @@
+export const API = import.meta.env.VITE_API_URL || '';
 // La sesión del panel dura mientras la pestaña esté abierta.
 export const sesion = {
   leer: () => JSON.parse(sessionStorage.getItem('sesion') || 'null'),
@@ -7,7 +8,7 @@ export const sesion = {
 
 export async function api(ruta, body) {
   const s = sesion.leer();
-  const res = await fetch(`/api${ruta}`, {
+  const res = await fetch(`${API}/api${ruta}`, {
     method: body ? 'POST' : 'GET',
     headers: { 'content-type': 'application/json', ...(s && { authorization: `Bearer ${s.token}` }) },
     body: body && JSON.stringify(body)

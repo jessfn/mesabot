@@ -1,6 +1,6 @@
-import { hashClave } from './auth.js';
+import { guardarUsuario } from './usuarios.js';
 
-// Cuentas SOLO para desarrollo local. En producción define otras y no uses estas.
+// Cuentas SOLO para la base local de desarrollo. En el servidor se crean con `npm run usuario`.
 export const CLAVE_DEMO = process.env.CLAVE_DEMO || 'demo1234';
 
 export const USUARIOS_DEMO = [
@@ -16,9 +16,7 @@ const CUENTAS_PRUEBA = [
   ['Jess Admin', 'jess1@gmail.com', 'admin', 'Sistemas', '123456']
 ];
 
-export function sembrarUsuarios(db) {
-  if (process.env.NODE_ENV === 'production') return;
-  const alta = db.prepare('INSERT OR IGNORE INTO usuarios(nombre, correo, rol, area, clave) VALUES (?, ?, ?, ?, ?)');
-  for (const u of USUARIOS_DEMO) alta.run(...u, hashClave(CLAVE_DEMO));
-  for (const [nombre, correo, rol, area, clave] of CUENTAS_PRUEBA) alta.run(nombre, correo, rol, area, hashClave(clave));
+export async function sembrarUsuarios(db) {
+  for (const [nombre, correo, rol, area] of USUARIOS_DEMO) await guardarUsuario(db, { nombre, correo, rol, area, clave: CLAVE_DEMO });
+  for (const [nombre, correo, rol, area, clave] of CUENTAS_PRUEBA) await guardarUsuario(db, { nombre, correo, rol, area, clave });
 }

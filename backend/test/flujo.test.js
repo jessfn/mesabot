@@ -7,11 +7,12 @@ import { CLAVE_DEMO } from '../src/seed.js';
 
 let srv, base;
 before(async () => {
-  srv = crearApp(':memory:');
+  delete process.env.PGDATABASE; // las pruebas siempre usan la base en memoria
+  srv = await crearApp();
   await new Promise((r) => srv.http.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${srv.http.address().port}/api`;
 });
-after(() => srv.io.close());
+after(async () => { await srv.io.close(); await srv.db.cerrar(); });
 
 async function pedir(ruta, token, body) {
   const res = await fetch(base + ruta, {
