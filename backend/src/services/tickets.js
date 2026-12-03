@@ -7,15 +7,18 @@ const texto = (v, max = 2000) => String(v ?? '').trim().slice(0, max);
 const idValido = (v) => typeof v === 'string' && /^[\w-]{8,64}$/.test(v);
 
 export function crearServicioTickets(db, avisar) {
-  const SELECT = `SELECT t.*, u.nombre AS usuario, u.area, a.nombre AS asignado
+  const MENSAJES = `SELECT m.*, f.nombre AS archivo_nombre, f.tipo AS archivo_tipo, f.tam AS archivo_tam
+    FROM mensajes m LEFT JOIN archivos f ON f.id = m.archivo_id`;
+  const SELECT = `SELECT t.*, u.nombre AS usuario, u.correo, u.area, a.nombre AS asignado
     FROM tickets t JOIN usuarios u ON u.id = t.usuario_id LEFT JOIN usuarios a ON a.id = t.asignado_id`;
   const formato = (t) => ({ ...t, folio: folio(t.numero) });
   const todas = async (q, sql, params) => (await q.query(sql, params)).rows;
   const fila = async (q, id) => (await todas(q, `${SELECT} WHERE t.id = $1`, [id]))[0];
 
-  async function insertarMensaje(q, { id = randomUUID(), usuarioId, ticketId, autor, nombre = null, cuerpo, creado = Date.now() }) {
-    const r = await q.query('INSERT INTO mensajes VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (id) DO NOTHING RETURNING id',
-      [id, usuarioId, ticketId, autor, nombre, cuerpo, creado]);
+  async function insertarMensaje(q, { id = randomUUID(), usuarioId, ticketId, autor, nombre = null, cuerpo, creado = Date.now(), archivoId = null }) {
+    const r = await q.query(`INSERT INTO mensajes(id, usuario_id, ticket_id, autor, nombre, texto, creado, archivo_id)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (id) DO NOTHING RETURNING id`,
+      [id, usuarioId, ticketId, autor, nombre, cuerpo, creado, archivoId]);
     return r.rows.length > 0;
   }
 
@@ -24,7 +27,8 @@ export function crearServicioTickets(db, avisar) {
 
   // `anterior` evita que dos personas apliquen la misma acción a la vez.
   async function cambiarEstado(q, id, anterior, estado, actorId, extra = {}) {
-    const campos = { estado, actualizado: Date.now(), ...extra };
+    const cierre = estado === 'finalizado' || estado === 'cancelado' ? { cerrado: Date.now() } : {};
+    const campos = { estado, actualizado: Date.now(), ...cierre, ...extra };
     const nombres = Object.keys(campos);
     const sets = nombres.map((c, i) => `${c} = $${i + 1}`).join(', ');
     const n = nombres.length;
@@ -52,7 +56,10 @@ export function crearServicioTickets(db, avisar) {
           VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (id) DO NOTHING RETURNING id`,
           [t.id, usuario.id, texto(t.categoria, 60) || 'Otro', prioridad, t.estado, t.estado === 'finalizado',
             Number(t.creado) || Date.now(), Date.now()]);
-        if (r.rows.length) await anotar(q, t.id, t.estado, usuario.id);
+        if (r.rows.length) {
+          if (t.estado === 'finalizado') await q.query('UPDATE tickets SET cerrado = $1 WHERE id = $2', [Date.now(), t.id]);
+          await anotar(q, t.id, t.estado, usuario.id);
+        }
       }
       for (const m of mensajes) {
         const cuerpo = texto(m?.texto);
@@ -90,6 +97,12 @@ export function crearServicioTickets(db, avisar) {
       extra.visita = fecha.toISOString();
       aviso += ` · ${fecha.toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Mexico_City' })}`;
     }
+    if (nombreAccion === 'resolver') {
+      extra.solucion = texto(datos.solucion);
+      extra.diagnostico = texto(datos.diagnostico) || null;
+      if (extra.solucion.length < 10) throw new HttpError(400, 'Describe el trabajo realizado (mínimo 10 caracteres).');
+    }
+    if (nombreAccion === 'reabrir') extra.cerrado = null;
     await db.tx(async (q) => {
       await cambiarEstado(q, id, t.estado, def.a, usuario.id, extra);
       await insertarMensaje(q, { usuarioId: t.usuario_id, ticketId: id, autor: 'sistema', cuerpo: aviso });
@@ -116,18 +129,62 @@ export function crearServicioTickets(db, avisar) {
 
   const deUsuario = async (uid) => ({
     tickets: (await todas(db, `${SELECT} WHERE t.usuario_id = $1 ORDER BY t.numero`, [uid])).map(formato),
-    mensajes: await todas(db, 'SELECT * FROM mensajes WHERE usuario_id = $1 ORDER BY creado', [uid])
+    mensajes: await todas(db, `${MENSAJES} WHERE m.usuario_id = $1 ORDER BY m.creado`, [uid])
   });
 
   const listar = async (usuario) => (await todas(db,
     `${SELECT} ${usuario.rol === 'tecnico' ? 'WHERE t.visita IS NOT NULL' : ''} ORDER BY t.actualizado DESC`)).map(formato);
 
-  const detalle = async (usuario, id) => ({
-    ticket: formato(await visible(usuario, id)),
-    mensajes: await todas(db, 'SELECT * FROM mensajes WHERE ticket_id = $1 ORDER BY creado', [id]),
-    historial: await todas(db, `SELECT h.estado, h.creado, u.nombre AS actor FROM historial h
-      JOIN usuarios u ON u.id = h.actor_id WHERE h.ticket_id = $1 ORDER BY h.id`, [id])
+  const expediente = async (t) => ({
+    ticket: formato(t),
+    mensajes: await todas(db, `${MENSAJES} WHERE m.ticket_id = $1 ORDER BY m.creado`, [t.id]),
+    archivos: await todas(db, 'SELECT * FROM archivos WHERE ticket_id = $1 ORDER BY creado', [t.id]),
+    historial: await todas(db, `SELECT h.estado, h.creado, u.nombre AS actor, u.rol FROM historial h
+      JOIN usuarios u ON u.id = h.actor_id WHERE h.ticket_id = $1 ORDER BY h.id`, [t.id])
   });
+  const detalle = async (usuario, id) => expediente(await visible(usuario, id));
 
-  return { sincronizar, accion, responder, calificar, deUsuario, listar, detalle };
+  // El archivo y su burbuja en el chat se crean juntos. Reintentar no duplica.
+  async function adjuntar(usuario, ticketId, { id, mensajeId, nombre, tipo, datos }, almacen) {
+    if (!idValido(id) || !idValido(mensajeId)) throw new HttpError(400, 'Envío no válido.');
+    const t = await visible(usuario, ticketId);
+    const previo = (await todas(db, 'SELECT ticket_id FROM archivos WHERE id = $1', [id]))[0];
+    if (previo) {
+      if (previo.ticket_id !== ticketId) throw new HttpError(409, 'Identificador repetido.');
+      return;
+    }
+    if (!estaAbierto(t.estado)) throw new HttpError(409, 'El ticket ya está cerrado.');
+    await almacen.guardar(id, datos);
+    const esDuenio = usuario.rol === 'usuario';
+    await db.tx(async (q) => {
+      await q.query('INSERT INTO archivos VALUES ($1, $2, $3, $4, $5, $6, $7)', [id, ticketId, usuario.id, nombre, tipo, datos.length, Date.now()]);
+      await insertarMensaje(q, { id: mensajeId, usuarioId: t.usuario_id, ticketId, archivoId: id, cuerpo: nombre,
+        autor: esDuenio ? 'usuario' : usuario.rol === 'tecnico' ? 'tecnico' : 'agente', nombre: esDuenio ? null : usuario.nombre });
+    });
+    avisar(t.usuario_id);
+  }
+
+  async function archivo(usuario, id) {
+    const a = (await todas(db, 'SELECT * FROM archivos WHERE id = $1', [id]))[0];
+    if (!a) throw new HttpError(404, 'Archivo no encontrado.');
+    await visible(usuario, a.ticket_id);
+    return a;
+  }
+
+  // Tickets resueltos que nadie confirmó en 48 horas.
+  async function cerrarVencidos(ahora = Date.now()) {
+    const viejos = await todas(db, "SELECT * FROM tickets WHERE estado = 'por_confirmar' AND actualizado < $1", [ahora - 48 * 3600_000]);
+    for (const t of viejos) {
+      await db.tx(async (q) => {
+        await cambiarEstado(q, t.id, 'por_confirmar', 'finalizado', t.asignado_id ?? t.usuario_id);
+        await insertarMensaje(q, { usuarioId: t.usuario_id, ticketId: t.id, autor: 'sistema', cuerpo: `${folio(t.numero)} · Cerrado automáticamente a las 48 h` });
+      });
+      avisar(t.usuario_id);
+    }
+  }
+
+  // Quién puede recibir el "escribiendo…" de este ticket.
+  const destino = async (usuario, id) => (await visible(usuario, id)).usuario_id;
+
+  return { sincronizar, accion, responder, calificar, deUsuario, listar, detalle, adjuntar, archivo, cerrarVencidos, destino };
 }

@@ -49,6 +49,9 @@ paso "Dependencias y compilación"
 npm ci --no-audit --no-fund
 VITE_API_URL="https://$API" npm run build
 
+paso "Carpeta de archivos"
+install -d -o www-data -g www-data -m 750 backend/data backend/data/archivos
+
 paso "Servicio de la API"
 if ! systemctl is-active --quiet mesabot-api && ss -ltn | grep -q ":$PUERTO "; then
   fallar "el puerto $PUERTO ya lo usa otro programa."
@@ -69,6 +72,7 @@ paso "Nginx"
 if [ ! -f /etc/nginx/sites-available/mesaservicio ]; then
   cp deploy/nginx.conf /etc/nginx/sites-available/mesaservicio
 fi
+sed -i 's/client_max_body_size 2m;/client_max_body_size 10m;/' /etc/nginx/sites-available/mesaservicio
 ln -sf /etc/nginx/sites-available/mesaservicio /etc/nginx/sites-enabled/mesaservicio
 nginx -t
 systemctl reload nginx

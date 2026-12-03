@@ -1,31 +1,62 @@
-import { useEffect, useState } from 'react';
-import { SendHorizontal, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { FileDown, FileText, Paperclip, SendHorizontal, X } from 'lucide-react';
 import { ESTADOS, accionesPara, estaAbierto } from '@mesabot/shared';
-import { api } from '../lib/api.js';
+import { api, bajarBlob, guardarComo, subir } from '../lib/api.js';
+import { fecha } from '../lib/formato.js';
 
-const fecha = (v) => new Date(v).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' });
+function Adjunto({ m, onError }) {
+  const [url, setUrl] = useState(null);
+  const esImagen = m.archivo_tipo?.startsWith('image/');
+  useEffect(() => {
+    if (!esImagen) return;
+    let creado, vivo = true;
+    bajarBlob(`/archivos/${m.archivo_id}`).then((b) => { if (vivo) setUrl((creado = URL.createObjectURL(b))); }).catch(() => {});
+    return () => { vivo = false; if (creado) URL.revokeObjectURL(creado); };
+  }, [m.archivo_id]);
+  const abrir = () => bajarBlob(`/archivos/${m.archivo_id}`).then((b) => guardarComo(b, m.archivo_nombre)).catch((e) => onError(e.message));
+  return (
+    <button type="button" className="adjunto" onClick={abrir} aria-label={`Descargar ${m.archivo_nombre}`}>
+      {url ? <img src={url} alt={m.archivo_nombre} /> : <span className="doc"><FileText size={22} />{m.archivo_nombre}</span>}
+    </button>
+  );
+}
 
-export default function Detalle({ id, rol, revision, alCerrar }) {
+const RAPIDAS = ['Hola, ya estoy revisando tu caso.', '¿Me compartes una foto del error, por favor?', '¿Puedes reiniciar el equipo y decirme si continúa?'];
+
+export default function Detalle({ id, rol, revision, alCerrar, escribiendo, avisarEscribiendo }) {
   const [d, setD] = useState(null);
   const [texto, setTexto] = useState('');
   const [visita, setVisita] = useState('');
+  const [resolviendo, setResolviendo] = useState(false);
+  const [cierre, setCierre] = useState({ diagnostico: '', solucion: '' });
   const [error, setError] = useState('');
+  const fin = useRef(null);
+  const teclea = escribiendo?.ticketId === id ? escribiendo : null;
 
   const cargar = () => api(`/tickets/${id}`).then(setD).catch((e) => setError(e.message));
   useEffect(() => { cargar(); }, [id, revision]);
+  useEffect(() => { fin.current?.scrollIntoView({ block: 'nearest' }); }, [d?.mensajes.length, !!teclea]);
 
-  async function hacer(ruta, body) {
+  async function intentar(fn) {
     setError('');
-    try {
-      await api(`/tickets/${id}/${ruta}`, body);
-      await cargar();
-      return true;
-    } catch (e) { setError(e.message); return false; }
+    try { await fn(); await cargar(); return true; } catch (e) { setError(e.message); return false; }
   }
+  const hacer = (ruta, body) => intentar(() => api(`/tickets/${id}/${ruta}`, body));
 
   async function responder(e) {
     e.preventDefault();
     if (await hacer('mensajes', { texto })) setTexto('');
+  }
+  function adjuntar(e) {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    const q = new URLSearchParams({ id: crypto.randomUUID(), mensaje: crypto.randomUUID(), nombre: f.name });
+    intentar(() => subir(`/tickets/${id}/archivos?${q}`, f));
+  }
+  async function resolver(e) {
+    e.preventDefault();
+    if (await hacer('accion', { accion: 'resolver', ...cierre })) setResolviendo(false);
   }
 
   const t = d?.ticket;
@@ -45,28 +76,51 @@ export default function Detalle({ id, rol, revision, alCerrar }) {
                 {d.mensajes.map((m) => (
                   <div key={m.id} className={`msg ${m.autor}`}>
                     {m.autor !== 'sistema' && <b>{m.nombre ?? (m.autor === 'bot' ? 'Bot' : t.usuario)}</b>}
-                    <span>{m.texto}</span>
+                    {m.archivo_id ? <Adjunto m={m} onError={setError} /> : <span>{m.texto}</span>}
+                    {m.autor !== 'sistema' && <time>{new Date(m.creado).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}</time>}
                   </div>
                 ))}
+                {teclea && <div className="msg escribe" aria-label={`${teclea.nombre} está escribiendo`}><i /><i /><i /></div>}
+                <div ref={fin} />
               </div>
-              {estaAbierto(t.estado) && (
+              {estaAbierto(t.estado) && <>
+                {teclea && <small className="mut">{teclea.nombre} está escribiendo…</small>}
+                <div className="rapidas">{RAPIDAS.map((r) => <button key={r} onClick={() => setTexto(r)}>{r}</button>)}</div>
                 <form onSubmit={responder}>
-                  <input id="respuesta" aria-label="Respuesta" placeholder="Responder al usuario" value={texto} maxLength={2000} onChange={(e) => setTexto(e.target.value)} />
+                  <label className="btn clip" aria-label="Adjuntar archivo"><Paperclip size={18} /><input type="file" accept=".jpg,.jpeg,.png,.webp,.pdf,.txt,.csv,.docx,.xlsx" onChange={adjuntar} /></label>
+                  <input id="respuesta" aria-label="Respuesta" placeholder="Responder al usuario" value={texto} maxLength={2000} onChange={(e) => { setTexto(e.target.value); avisarEscribiendo(id); }} />
                   <button className="btn p" aria-label="Enviar" disabled={!texto.trim()}><SendHorizontal size={18} /></button>
                 </form>
-              )}
+              </>}
             </div>
             <aside>
               <span className={`pill ${ESTADOS[t.estado].tono}`}>{ESTADOS[t.estado].etiqueta}</span>
-              <div className="mut">Prioridad: {t.prioridad}<br />Asignado: {t.asignado ?? 'nadie'}{t.visita && <><br />Visita: {fecha(t.visita)}</>}{t.calificacion && <><br />Calificación: {t.calificacion}/5</>}</div>
-              {acciones.map((a) => a.id === 'programar_visita' ? (
-                <div key={a.id} className="grupo">
-                  <input id="visita" type="datetime-local" aria-label="Fecha de visita" value={visita} onChange={(e) => setVisita(e.target.value)} />
-                  <button className="btn" disabled={!visita} onClick={() => hacer('accion', { accion: a.id, visita: new Date(visita).toISOString() })}>{a.texto}</button>
-                </div>
-              ) : (
-                <button key={a.id} className={`btn ${a.id === 'cancelar' ? 'peligro' : 'p'}`} onClick={() => hacer('accion', { accion: a.id })}>{a.texto}</button>
-              ))}
+              <dl>
+                <dt>Prioridad</dt><dd>{t.prioridad}</dd>
+                <dt>Atiende</dt><dd>{t.resuelto_por_bot ? 'Asistente virtual' : t.asignado ?? 'Sin asignar'}</dd>
+                <dt>Reportado</dt><dd>{fecha(t.creado)}</dd>
+                {t.visita && <><dt>Visita</dt><dd>{fecha(t.visita)}</dd></>}
+                {t.cerrado && <><dt>Cerrado</dt><dd>{fecha(t.cerrado)}</dd></>}
+                {t.solucion && <><dt>Trabajo realizado</dt><dd>{t.solucion}</dd></>}
+                {t.calificacion && <><dt>Calificación</dt><dd>{t.calificacion} / 5</dd></>}
+              </dl>
+              {t.estado === 'finalizado' && <button className="btn p" onClick={() => intentar(async () => guardarComo(await bajarBlob(`/tickets/${id}/pdf`), `${t.folio}.pdf`))}><FileDown size={16} />Descargar reporte PDF</button>}
+              {acciones.map((a) => {
+                if (a.id === 'programar_visita') return (
+                  <div key={a.id} className="grupo">
+                    <input id="visita" type="datetime-local" aria-label="Fecha de visita" value={visita} onChange={(e) => setVisita(e.target.value)} />
+                    <button className="btn" disabled={!visita} onClick={() => hacer('accion', { accion: a.id, visita: new Date(visita).toISOString() })}>{a.texto}</button>
+                  </div>
+                );
+                if (a.id === 'resolver') return resolviendo ? (
+                  <form key={a.id} className="grupo" onSubmit={resolver}>
+                    <textarea id="diagnostico" aria-label="Diagnóstico" placeholder="Diagnóstico: ¿qué fallaba?" rows={2} value={cierre.diagnostico} onChange={(e) => setCierre({ ...cierre, diagnostico: e.target.value })} />
+                    <textarea id="solucion" aria-label="Trabajo realizado" placeholder="Trabajo realizado (aparece en el PDF)" rows={4} required minLength={10} value={cierre.solucion} onChange={(e) => setCierre({ ...cierre, solucion: e.target.value })} />
+                    <button className="btn p">Guardar y resolver</button>
+                  </form>
+                ) : <button key={a.id} className="btn p" onClick={() => setResolviendo(true)}>{a.texto}</button>;
+                return <button key={a.id} className={`btn ${a.id === 'cancelar' ? 'peligro' : 'p'}`} onClick={() => hacer('accion', { accion: a.id })}>{a.texto}</button>;
+              })}
               <h4>Historial</h4>
               <ol>{d.historial.map((h, i) => <li key={i}>{ESTADOS[h.estado].etiqueta}<br /><small className="mut">{h.actor} · {fecha(h.creado)}</small></li>)}</ol>
             </aside>

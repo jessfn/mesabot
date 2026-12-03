@@ -19,3 +19,14 @@ CREATE TABLE IF NOT EXISTS bot_versiones(
 CREATE INDEX IF NOT EXISTS mensajes_usuario ON mensajes(usuario_id, creado);
 CREATE INDEX IF NOT EXISTS mensajes_ticket ON mensajes(ticket_id);
 CREATE INDEX IF NOT EXISTS tickets_usuario ON tickets(usuario_id);
+
+-- Versión 2: adjuntos, cierre documentado, usuarios activos
+CREATE TABLE IF NOT EXISTS archivos(
+  id TEXT PRIMARY KEY, ticket_id TEXT NOT NULL REFERENCES tickets(id), usuario_id INTEGER NOT NULL REFERENCES usuarios(id),
+  nombre TEXT NOT NULL, tipo TEXT NOT NULL, tam INTEGER NOT NULL, creado BIGINT NOT NULL);
+ALTER TABLE mensajes ADD COLUMN IF NOT EXISTS archivo_id TEXT REFERENCES archivos(id);
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS diagnostico TEXT;
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS solucion TEXT;
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS cerrado BIGINT;
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS activo BOOLEAN NOT NULL DEFAULT TRUE;
+UPDATE tickets SET cerrado = actualizado WHERE cerrado IS NULL AND estado IN ('finalizado','cancelado');

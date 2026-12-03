@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, CheckCheck, Clock, LifeBuoy, SendHorizontal, Star } from 'lucide-react';
+import { Check, CheckCheck, Clock, LifeBuoy, Paperclip, SendHorizontal, Star } from 'lucide-react';
+import Adjunto from './Adjunto.jsx';
+import { ACEPTA, adjuntar } from '../lib/archivos.js';
 import { ESTADOS, estaAbierto, opcionesDeNodo } from '@mesabot/shared';
 import Popup from './Popup.jsx';
 import { api } from '../lib/api.js';
-import { sincronizar } from '../lib/sync.js';
+import { avisarEscribiendo, sincronizar } from '../lib/sync.js';
 import { elegir, escalar, escribir, folioDe, nuevoTicket } from '../lib/conversacion.js';
 
 const hora = (ms) => new Date(ms).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
 const leer = (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
 const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } };
 
-export default function Chat({ tickets, mensajes, enLinea, elegido, setElegido }) {
+export default function Chat({ tickets, mensajes, enLinea, elegido, setElegido, escribiendo }) {
   const [popup, setPopup] = useState(null);
   const [borrador, setBorrador] = useState(() => leer('borrador'));
   const [error, setError] = useState('');
@@ -22,7 +24,18 @@ export default function Chat({ tickets, mensajes, enLinea, elegido, setElegido }
   const enBot = ticket?.estado === 'diagnostico';
   const porCalificar = [...tickets].reverse().find((t) => t.estado === 'finalizado' && t.folio && !t.resuelto_por_bot && !t.calificacion);
 
-  useEffect(() => { fin.current?.scrollIntoView({ block: 'end' }); }, [mensajes.length, ticket?.estado]);
+  useEffect(() => { fin.current?.scrollIntoView({ block: 'end' }); }, [mensajes.length, ticket?.estado, !!escribiendo]);
+
+  async function elegirArchivo(e) {
+    const archivo = e.target.files[0];
+    e.target.value = '';
+    if (!archivo) return;
+    setError('');
+    try {
+      await adjuntar(ticket.id, archivo);
+      sincronizar().catch(() => {});
+    } catch (err) { setError(err.message); }
+  }
   useEffect(() => guardar('borrador', borrador), [borrador]);
 
   async function remoto(ruta, body) {
@@ -113,10 +126,14 @@ export default function Chat({ tickets, mensajes, enLinea, elegido, setElegido }
           : (
             <div key={m.id} className={`burbuja ${m.autor === 'usuario' ? 'mia' : ''}`}>
               {m.nombre && <b>{m.nombre}</b>}
-              <span>{m.texto}</span>
+              {m.archivo_id ? <Adjunto m={m} /> : <span>{m.texto}</span>}
+              {m.error && <span className="error">No se envió: {m.error}</span>}
               <time>{hora(m.creado)}{m.autor === 'usuario' && (!m.pendiente ? <CheckCheck size={14} aria-label="Enviado" /> : enLinea ? <Check size={14} aria-label="Guardado" /> : <Clock size={13} aria-label="Pendiente" />)}</time>
             </div>
           ))}
+        {escribiendo && escribiendo.ticketId === ticket?.id && (
+          <div className="burbuja escribe" aria-label={`${escribiendo.nombre} está escribiendo`}><i /><i /><i /></div>
+        )}
         <div ref={fin} />
       </div>
 
@@ -129,7 +146,8 @@ export default function Chat({ tickets, mensajes, enLinea, elegido, setElegido }
         {ticket?.estado === 'en_cola' && <button className="btn peligro" disabled={!enLinea} onClick={() => setPopup({ titulo: '¿Cancelar el ticket?', acciones: [{ texto: 'Sí, cancelar', principal: true, hacer: () => accion(ticket, 'cancelar') }, { texto: 'No' }] })}>Cancelar ticket</button>}
         {ticket && !enBot && (
           <form onSubmit={enviarTexto}>
-            <input id="mensaje" aria-label="Mensaje" placeholder={enLinea ? 'Escribe un mensaje' : 'Se enviará al volver la señal'} value={borrador} maxLength={2000} onChange={(e) => setBorrador(e.target.value)} />
+            <label className="btn clip" aria-label="Adjuntar archivo o foto"><Paperclip size={18} /><input type="file" accept={ACEPTA} onChange={elegirArchivo} /></label>
+            <input id="mensaje" aria-label="Mensaje" placeholder={enLinea ? 'Escribe un mensaje' : 'Se enviará al volver la señal'} value={borrador} maxLength={2000} onChange={(e) => { setBorrador(e.target.value); avisarEscribiendo(ticket.id); }} />
             <button className="btn p" aria-label="Enviar" disabled={!borrador.trim()}><SendHorizontal size={18} /></button>
           </form>
         )}

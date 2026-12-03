@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
 import { db, guardarMeta, leerMeta } from './db.js';
 import { API, api } from './api.js';
+import { subirPendientes } from './archivos.js';
 
 // `pendiente: 1` marca lo creado en el celular que el servidor todavía no tiene.
 const paraEnviar = (t) => t.pendiente && (t.estado === 'pendiente_envio' || t.estado === 'finalizado');
@@ -27,9 +28,16 @@ export function sincronizar() {
       const locales = new Set((await db.tickets.toArray()).filter((t) => t.pendiente).map((t) => t.id));
       const enviando = new Set(tickets.map((t) => t.id));
       const mensajes = (await db.mensajes.toArray())
-        .filter((m) => m.pendiente && (!m.ticket_id || !locales.has(m.ticket_id) || enviando.has(m.ticket_id)));
+        // Los adjuntos se suben aparte, cuando su ticket ya existe en el servidor.
+        .filter((m) => m.pendiente && !m.archivo_id && (!m.ticket_id || !locales.has(m.ticket_id) || enviando.has(m.ticket_id)));
       const hayEnvio = tickets.length || mensajes.length;
       await aplicar(await api(hayEnvio ? '/mi/sync' : '/mi/estado', hayEnvio ? { tickets, mensajes } : undefined));
+      const conTicket = new Set((await db.tickets.toArray()).filter((t) => !t.pendiente).map((t) => t.id));
+      const adjuntos = (await db.mensajes.toArray()).filter((m) => m.pendiente && m.archivo_id && conTicket.has(m.ticket_id));
+      if (adjuntos.length) {
+        await subirPendientes(adjuntos);
+        await aplicar(await api('/mi/estado'));
+      }
     } while (repetir);
   })().finally(() => { enCurso = null; });
   return enCurso;
@@ -41,8 +49,17 @@ async function traerBot() {
 }
 
 // Mantiene la conexión en vivo. "En línea" significa que el servidor responde, no solo que hay WiFi.
+let activo = null;
+let ultimoAviso = 0;
+export function avisarEscribiendo(ticketId) {
+  if (!activo?.connected || Date.now() - ultimoAviso < 1500) return;
+  ultimoAviso = Date.now();
+  activo.emit('escribiendo', ticketId);
+}
+
 export function useConexion(token, alExpirar) {
   const [enLinea, setEnLinea] = useState(false);
+  const [escribiendo, setEscribiendo] = useState(null);
   useEffect(() => {
     const socket = io(API, { auth: { token }, autoConnect: false, reconnectionDelayMax: 5000 });
     const refrescar = () => Promise.all([sincronizar(), traerBot()])
@@ -50,7 +67,10 @@ export function useConexion(token, alExpirar) {
     socket.on('connect', () => { setEnLinea(true); refrescar(); });
     socket.on('disconnect', () => setEnLinea(false));
     socket.on('connect_error', (e) => { setEnLinea(false); if (e.message === 'sin sesión') alExpirar(); });
-    socket.on('cambio', refrescar);
+    activo = socket;
+    let espera;
+    socket.on('escribiendo', (e) => { setEscribiendo(e); clearTimeout(espera); espera = setTimeout(() => setEscribiendo(null), 3000); });
+    socket.on('cambio', () => { setEscribiendo(null); refrescar(); });
     socket.on('bot', refrescar);
     const conectar = () => socket.connect();
     const cortar = () => { socket.disconnect(); setEnLinea(false); };
@@ -63,5 +83,5 @@ export function useConexion(token, alExpirar) {
       socket.disconnect();
     };
   }, [token]);
-  return enLinea;
+  return { enLinea, escribiendo };
 }

@@ -1,8 +1,10 @@
-import { Router } from 'express';
+import { Router, raw } from 'express';
 import { validarArbol } from '@mesabot/shared';
 import { HttpError } from './errores.js';
+import { MAXIMO, revisarArchivo } from './services/archivos.js';
+import { LOGOS, generarPdf } from './services/pdf.js';
 
-export function crearRutas({ db, auth, tickets, avisarBot }) {
+export function crearRutas({ db, auth, tickets, admin, almacen, avisarBot }) {
   const r = Router();
   const sesion = auth.requerir();
   const usuario = auth.requerir('usuario');
@@ -33,6 +35,54 @@ export function crearRutas({ db, auth, tickets, avisarBot }) {
   r.get('/tickets/:id', staff, async (req, res) => res.json(await tickets.detalle(req.usuario, req.params.id)));
   r.post('/tickets/:id/mensajes', staff, async (req, res) => {
     await tickets.responder(req.usuario, req.params.id, req.body?.texto);
+    res.json({ ok: true });
+  });
+
+  // Adjuntos
+  const binario = raw({ type: () => true, limit: MAXIMO });
+  r.post('/tickets/:id/archivos', sesion, binario, async (req, res) => {
+    const { nombre, tipo } = revisarArchivo(req.query.nombre, req.body);
+    await tickets.adjuntar(req.usuario, req.params.id, { id: req.query.id, mensajeId: req.query.mensaje, nombre, tipo, datos: req.body }, almacen);
+    res.json({ ok: true });
+  });
+  const entregar = (res, datos, tipo, nombre) => res
+    .set({ 'Content-Type': tipo, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store',
+      'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(nombre)}` })
+    .send(datos);
+  r.get('/archivos/:id', sesion, async (req, res) => {
+    const a = await tickets.archivo(req.usuario, req.params.id);
+    const datos = await almacen.leer(a.id);
+    if (!datos) throw new HttpError(404, 'Archivo no encontrado.');
+    entregar(res, datos, a.tipo, a.nombre);
+  });
+
+  // Reporte PDF
+  const leerLogos = async () => Object.fromEntries(await Promise.all(Object.keys(LOGOS).map(async (k) => [k, await almacen.leer(`logo-${k}`)])));
+  r.get('/tickets/:id/pdf', sesion, async (req, res) => {
+    const exp = await tickets.detalle(req.usuario, req.params.id);
+    if (exp.ticket.estado !== 'finalizado') throw new HttpError(409, 'El reporte está disponible cuando el ticket finaliza.');
+    const imagenes = [];
+    for (const a of exp.archivos.filter((x) => ['image/png', 'image/jpeg'].includes(x.tipo)).slice(0, 6)) {
+      const datos = await almacen.leer(a.id);
+      if (datos) imagenes.push({ nombre: a.nombre, datos });
+    }
+    entregar(res, await generarPdf(exp, { logos: await leerLogos(), imagenes }), 'application/pdf', `${exp.ticket.folio}.pdf`);
+  });
+
+  // Administración
+  const soloAdmin = auth.requerir('admin');
+  r.get('/usuarios', soloAdmin, async (_req, res) => res.json(await admin.listar()));
+  r.post('/usuarios', soloAdmin, async (req, res) => { await admin.crear(req.body || {}); res.json({ ok: true }); });
+  r.post('/usuarios/:id', soloAdmin, async (req, res) => { await admin.editar(req.usuario, Number(req.params.id) || 0, req.body || {}); res.json({ ok: true }); });
+  r.get('/logos', soloAdmin, async (_req, res) => {
+    const l = await leerLogos();
+    res.json(Object.entries(LOGOS).map(([clave, nombre]) => ({ clave, nombre, imagen: l[clave] ? l[clave].toString('base64') : null })));
+  });
+  r.post('/logos/:clave', soloAdmin, binario, async (req, res) => {
+    if (!Object.hasOwn(LOGOS, req.params.clave)) throw new HttpError(404, 'Logotipo desconocido.');
+    const { tipo } = revisarArchivo(req.query.nombre, req.body);
+    if (!['image/png', 'image/jpeg'].includes(tipo)) throw new HttpError(400, 'El logotipo debe ser PNG o JPG.');
+    await almacen.guardar(`logo-${req.params.clave}`, req.body);
     res.json({ ok: true });
   });
 

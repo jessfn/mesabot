@@ -47,18 +47,34 @@ test('flujo completo: sincronizar, atender, visitar, confirmar y calificar', asy
   assert.equal((await accion(agente, 'programar_visita', {})).status, 400);
   assert.equal((await accion(agente, 'programar_visita', { visita: '2030-01-01T10:00' })).status, 200);
   assert.equal((await accion(tecnico, 'iniciar_reparacion')).status, 200);
-  assert.equal((await accion(tecnico, 'resolver')).status, 200);
+  assert.equal((await accion(tecnico, 'resolver')).status, 400, 'exige describir el trabajo');
+  const subir = (nombre, datos) => fetch(`${base}/tickets/${id}/archivos?id=${randomUUID()}&mensaje=${randomUUID()}&nombre=${nombre}`,
+    { method: 'POST', headers: { authorization: `Bearer ${usuario}`, 'content-type': 'application/octet-stream' }, body: datos });
+  assert.equal((await subir('virus.exe', 'x')).status, 400);
+  assert.equal((await subir('foto.png', 'no soy png')).status, 400);
+  assert.equal((await subir('notas.txt', 'evidencia')).status, 200);
+  assert.equal((await accion(tecnico, 'resolver', { solucion: 'Se reemplazó la fuente de poder del equipo.', diagnostico: 'Fuente dañada' })).status, 200);
+  const pdf = () => fetch(`${base}/tickets/${id}/pdf`, { headers: { authorization: `Bearer ${usuario}` } });
+  assert.equal((await pdf()).status, 409);
   assert.equal((await accion(usuario, 'confirmar')).status, 200);
   assert.equal((await pedir(`/tickets/${id}/calificar`, usuario, { estrellas: 5 })).status, 200);
   const final = (await pedir(`/tickets/${id}`, agente)).data;
   assert.equal(final.ticket.estado, 'finalizado');
   assert.equal(final.ticket.calificacion, 5);
+  assert.ok(final.ticket.cerrado);
+  assert.equal(final.archivos.length, 1);
+  const doc = await pdf();
+  assert.equal(doc.status, 200);
+  const bytes = Buffer.from(await doc.arrayBuffer());
+  assert.equal(bytes.subarray(0, 4).toString(), '%PDF');
+  if (process.env.GUARDAR_PDF) (await import('node:fs')).writeFileSync(process.env.GUARDAR_PDF, bytes);
 });
 
 test('permisos y validaciones', async () => {
   assert.equal((await pedir('/tickets')).status, 401);
   const usuario = await entrar('usuario');
   assert.equal((await pedir('/tickets', usuario)).status, 403);
+  assert.equal((await pedir('/usuarios', usuario)).status, 403);
   assert.equal((await pedir('/mi/sync', usuario, { tickets: [{ id: randomUUID(), estado: 'en_revision' }] })).status, 400);
   const admin = await entrar('admin');
   assert.equal((await pedir('/bot', admin, { arbol: { inicio: 'x', nodos: {} } })).status, 400);

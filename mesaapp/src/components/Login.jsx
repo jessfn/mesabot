@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Bot } from 'lucide-react';
 import { api } from '../lib/api.js';
-import { db, guardarMeta } from '../lib/db.js';
+import { borrarDatos, db, guardarMeta } from '../lib/db.js';
 
 export default function Login() {
   const [error, setError] = useState('');
@@ -17,7 +17,7 @@ export default function Login() {
       if (s.usuario.rol !== 'usuario') throw new Error('Esta cuenta se usa en el panel administrativo.');
       // Si entra otra persona en el mismo celular, no ve los datos de la anterior.
       const previo = (await db.meta.get('duenio'))?.valor;
-      if (previo && previo !== s.usuario.id) await Promise.all([db.tickets.clear(), db.mensajes.clear()]);
+      if (previo && previo !== s.usuario.id) await borrarDatos();
       await guardarMeta('duenio', s.usuario.id);
       await guardarMeta('sesion', s);
     } catch (err) {

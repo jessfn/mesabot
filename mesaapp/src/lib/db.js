@@ -6,9 +6,12 @@ db.version(1).stores({
   tickets: 'id, creado',
   mensajes: 'id, ticket_id, creado'
 });
+// Copias locales de adjuntos y reportes PDF, para verlos sin internet.
+db.version(2).stores({ blobs: 'id' });
 
 export const leerMeta = async (clave) => (await db.meta.get(clave))?.valor;
 export const guardarMeta = (clave, valor) => db.meta.put({ clave, valor });
+export const borrarDatos = () => Promise.all([db.tickets.clear(), db.mensajes.clear(), db.blobs.clear()]);
 
 // randomUUID solo existe en contextos seguros (https o localhost).
 export const nuevoId = () =>

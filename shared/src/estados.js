@@ -26,7 +26,7 @@ export const ACCIONES = {
   retomar: { texto: 'Retomar revisión', de: ['esperando_usuario'], a: 'en_revision', roles: STAFF },
   programar_visita: { texto: 'Programar visita', de: ['en_revision', 'visita_programada'], a: 'visita_programada', roles: STAFF },
   iniciar_reparacion: { texto: 'Iniciar reparación', de: ['visita_programada'], a: 'en_reparacion', roles: SITIO },
-  resolver: { texto: 'Marcar como resuelto', de: ['en_revision', 'en_reparacion'], a: 'por_confirmar', roles: SITIO },
+  resolver: { texto: 'Resolver y documentar', de: ['en_revision', 'en_reparacion'], a: 'por_confirmar', roles: SITIO },
   confirmar: { texto: 'Sí, cerrar', de: ['por_confirmar'], a: 'finalizado', roles: ['usuario'] },
   reabrir: { texto: 'Sigue fallando', de: ['por_confirmar'], a: 'en_revision', roles: ['usuario'] },
   cancelar: { texto: 'Cancelar ticket', de: ['en_cola'], a: 'cancelado', roles: ['usuario', ...STAFF] }

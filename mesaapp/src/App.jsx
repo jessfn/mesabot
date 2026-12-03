@@ -1,14 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Bot, Download, LogOut, MessageCircle, Ticket, User, WifiOff } from 'lucide-react';
-import { ESTADOS, estaAbierto } from '@mesabot/shared';
+import { Bell, Bot, Download, LogOut, MessageCircle, Ticket, User, WifiOff } from 'lucide-react';
 import Chat from './components/Chat.jsx';
+import MisTickets from './components/MisTickets.jsx';
 import Login from './components/Login.jsx';
 import Popup from './components/Popup.jsx';
 import { api } from './lib/api.js';
-import { db } from './lib/db.js';
+import { borrarDatos, db } from './lib/db.js';
 import { useConexion } from './lib/sync.js';
-import { folioDe } from './lib/conversacion.js';
 
 export default function App() {
   const sesion = useLiveQuery(async () => (await db.meta.get('sesion'))?.valor ?? null);
@@ -32,14 +31,26 @@ function Principal({ sesion }) {
   const [saliendo, setSaliendo] = useState(false);
   const instalar = useInstalacion();
   const cerrarSesion = () => db.meta.delete('sesion');
-  const enLinea = useConexion(sesion.token, cerrarSesion);
+  const { enLinea, escribiendo } = useConexion(sesion.token, cerrarSesion);
   const tickets = useLiveQuery(() => db.tickets.orderBy('creado').toArray(), [], []);
   const mensajes = useLiveQuery(() => db.mensajes.orderBy('creado').toArray(), [], []);
   const pendientes = mensajes.filter((m) => m.pendiente).length;
 
+  // Notificación del sistema cuando llega respuesta y la app está en segundo plano.
+  const ultimo = mensajes.filter((m) => ['agente', 'tecnico', 'sistema'].includes(m.autor) && !m.pendiente).at(-1);
+  const visto = useRef(null);
+  useEffect(() => {
+    if (!ultimo) return;
+    if (visto.current && ultimo.creado > visto.current && document.hidden && globalThis.Notification?.permission === 'granted') {
+      navigator.serviceWorker?.ready.then((r) => r.showNotification(ultimo.nombre || 'MesaBot', { body: ultimo.texto, icon: '/icono.svg' }));
+    }
+    visto.current = Math.max(visto.current || 0, ultimo.creado);
+  }, [ultimo?.id]);
+  const [permiso, setPermiso] = useState(globalThis.Notification?.permission);
+
   async function salir() {
     await api('/auth/salir', {}).catch(() => {});
-    await Promise.all([db.tickets.clear(), db.mensajes.clear()]);
+    await borrarDatos();
     await cerrarSesion();
   }
 
@@ -49,29 +60,20 @@ function Principal({ sesion }) {
     <div className="app">
       <header>
         <span className="avatar"><Bot size={20} /></span>
-        <div><b>MesaBot</b><small>{enLinea ? 'En línea' : 'Sin conexión'}</small></div>
+        <div><b>MesaBot</b><small>{escribiendo ? `${escribiendo.nombre} está escribiendo…` : enLinea ? 'En línea' : 'Sin conexión'}</small></div>
         {instalar && <button onClick={instalar}><Download size={18} />Instalar</button>}
       </header>
       {!enLinea && <div className="sinred"><WifiOff size={14} />Sin internet · el asistente sigue respondiendo</div>}
 
-      {vista === 'chat' && <Chat tickets={tickets} mensajes={mensajes} enLinea={enLinea} elegido={elegido} setElegido={setElegido} />}
+      {vista === 'chat' && <Chat tickets={tickets} mensajes={mensajes} enLinea={enLinea} elegido={elegido} setElegido={setElegido} escribiendo={escribiendo} />}
 
-      {vista === 'tickets' && (
-        <div className="lista">
-          {!tickets.length && <p className="mut">Aquí aparecerán tus solicitudes de ayuda.</p>}
-          {[...tickets].reverse().map((t) => (
-            <button key={t.id} className="fila" disabled={!estaAbierto(t.estado)} onClick={() => { setElegido(t.id); setVista('chat'); }}>
-              <span><b>{folioDe(t)}</b><small className="mut">{t.categoria} · {new Date(t.creado).toLocaleDateString('es-MX')}</small></span>
-              <span className={`pill ${ESTADOS[t.estado].tono}`}>{ESTADOS[t.estado].etiqueta}</span>
-            </button>
-          ))}
-        </div>
-      )}
+      {vista === 'tickets' && <MisTickets tickets={tickets} abrir={(id) => { setElegido(id); setVista('chat'); }} />}
 
       {vista === 'perfil' && (
         <div className="lista">
           <h2>{sesion.usuario.nombre}</h2>
           <p className="mut">{sesion.usuario.correo}<br />{sesion.usuario.area}</p>
+          {permiso === 'default' && <button className="btn" onClick={() => Notification.requestPermission().then(setPermiso)}><Bell size={18} />Activar notificaciones</button>}
           <button className="btn peligro" onClick={() => setSaliendo(true)}><LogOut size={18} />Cerrar sesión</button>
         </div>
       )}

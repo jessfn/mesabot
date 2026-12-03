@@ -74,10 +74,20 @@ cd /var/www/mesabot && git pull --ff-only && bash deploy/instalar.sh
 
 La contraseña de la base se pide al instalar y queda en `backend/.env` (fuera de git).
 
-## Pendiente antes de producción
+## Funciones
 
-- Alta y administración de usuarios reales (o conexión con las cuentas de la empresa).
-- Notificaciones push, fotos y adjuntos.
+- Chat en tiempo real con indicador de "escribiendo" en ambos lados, imágenes y archivos (máximo 8 MB).
+- Al resolver se documenta el trabajo realizado; el ticket finalizado genera un reporte PDF.
+- App: "Mis tickets" (en curso y resueltos) con descarga del PDF.
+- Panel: Inicio, Tickets, Visitas, Historial (PDF y CSV), Usuarios, Chatbot y Configuración.
+- Los logotipos oficiales del PDF se suben en **Configuración**.
+- Los tickets por confirmar se cierran solos a las 48 h.
+
+Los archivos adjuntos se guardan en `backend/data/archivos`.
+
+## Pendiente
+
+- Notificaciones push con la app cerrada.
 - Editor visual del bot (hoy se edita como JSON).
-- Cierre automático a las 48 h y tiempos de atención.
-- Respaldos de la base de datos.
+- Conexión con las cuentas de la empresa.
+- Respaldos de la base de datos y de `backend/data/archivos`.

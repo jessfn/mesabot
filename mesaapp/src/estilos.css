@@ -24,3 +24,19 @@ nav .activo{color:var(--acc);font-weight:700}
 .fila{box-shadow:var(--sombra);display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
 .fila:disabled{opacity:.75;cursor:default}.fila b,.fila small{display:block}
 .estrellas{display:flex;gap:6px}.estrellas button{flex:1;display:flex;flex-direction:column;align-items:center;background:none;border:1px solid var(--line);border-radius:10px;padding:10px 0;color:var(--warn)}
+
+.clip{padding:11px;cursor:pointer}.clip input{position:absolute;width:1px;height:1px;opacity:0}.clip:focus-within{outline:2px solid var(--acc)}
+.adjunto{display:block;background:none;border:0;padding:0;text-align:left;max-width:100%}
+.adjunto img{display:block;max-width:100%;max-height:220px;border-radius:12px}
+.adjunto .doc{display:flex;gap:10px;align-items:center;background:#00000008;border-radius:10px;padding:10px;color:var(--acc)}
+.adjunto .doc span{color:var(--fg);overflow-wrap:anywhere}.adjunto .doc small{display:block;color:var(--mut)}
+.escribe{display:flex;gap:4px;padding:14px;flex-shrink:0}.escribe i{width:7px;height:7px;border-radius:50%;background:var(--mut);animation:punto 1.2s infinite}
+.escribe i:nth-child(2){animation-delay:.2s}.escribe i:nth-child(3){animation-delay:.4s}
+@keyframes punto{0%,60%,100%{opacity:.3;transform:none}30%{opacity:1;transform:translateY(-4px)}}
+.segmentos{display:flex;gap:4px;background:var(--line);padding:4px;border-radius:14px}
+.segmentos button{flex:1;border:0;background:none;border-radius:11px;padding:8px;font-weight:600;color:var(--mut)}
+.segmentos [aria-selected=true]{background:var(--card);color:var(--acc);box-shadow:var(--sombra)}
+.ficha{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:var(--sombra);display:flex;flex-direction:column;gap:6px}
+.ficha-cab{display:flex;justify-content:space-between;gap:8px;align-items:center}.ficha-pie{display:flex;gap:8px;margin-top:4px}.ficha-pie .p{flex:1}
+.solucion{background:var(--oks);border-radius:10px;padding:8px 10px;font-size:13px}
+.vacio{text-align:center;color:var(--mut);padding:40px 10px}

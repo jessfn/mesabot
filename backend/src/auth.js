@@ -23,7 +23,7 @@ export function crearAuth(db) {
     const f = fallos.get(llave);
     if (f && f.n >= 5 && Date.now() - f.t < 60_000) throw new HttpError(429, 'Demasiados intentos. Espera un minuto.');
     const u = (await db.query('SELECT * FROM usuarios WHERE correo = $1', [llave])).rows[0];
-    if (!u || !claveCorrecta(String(clave || ''), u.clave)) {
+    if (!u || !u.activo || !claveCorrecta(String(clave || ''), u.clave)) {
       fallos.set(llave, { n: (f?.n || 0) + 1, t: Date.now() });
       throw new HttpError(401, 'Correo o contraseña incorrectos.');
     }
@@ -36,7 +36,7 @@ export function crearAuth(db) {
   async function usuarioDeToken(token) {
     if (!token) return null;
     const { rows } = await db.query(
-      'SELECT u.* FROM sesiones s JOIN usuarios u ON u.id = s.usuario_id WHERE s.token = $1 AND s.expira > $2', [token, Date.now()]
+      'SELECT u.* FROM sesiones s JOIN usuarios u ON u.id = s.usuario_id WHERE s.token = $1 AND s.expira > $2 AND u.activo', [token, Date.now()]
     );
     return rows[0] ? publico(rows[0]) : null;
   }
