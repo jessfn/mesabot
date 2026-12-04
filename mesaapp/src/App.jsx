@@ -65,9 +65,9 @@ function Principal({ sesion }) {
       </header>
       {!enLinea && <div className="sinred"><WifiOff size={14} />Sin internet · el asistente sigue respondiendo</div>}
 
-      {vista === 'chat' && <Chat tickets={tickets} mensajes={mensajes} enLinea={enLinea} elegido={elegido} setElegido={setElegido} escribiendo={escribiendo} />}
+      {vista === 'chat' && <Chat tickets={tickets} mensajes={mensajes} enLinea={enLinea} elegido={elegido} setElegido={setElegido} escribiendo={escribiendo} verHistorial={() => setVista('historial')} />}
 
-      {vista === 'tickets' && <MisTickets tickets={tickets} abrir={(id) => { setElegido(id); setVista('chat'); }} />}
+      {(vista === 'tickets' || vista === 'historial') && <MisTickets key={vista} inicial={vista === 'historial' ? 'historial' : 'curso'} tickets={tickets} mensajes={mensajes} abrir={(id) => { setElegido(id); setVista('chat'); }} />}
 
       {vista === 'perfil' && (
         <div className="lista">
@@ -80,7 +80,7 @@ function Principal({ sesion }) {
 
       <nav>
         {tabs.map(([id, texto, Icono]) => (
-          <button key={id} className={vista === id ? 'activo' : ''} onClick={() => setVista(id)}><Icono size={20} />{texto}</button>
+          <button key={id} className={(vista === 'historial' ? 'tickets' : vista) === id ? 'activo' : ''} onClick={() => setVista(id)}><Icono size={20} />{texto}</button>
         ))}
       </nav>
 

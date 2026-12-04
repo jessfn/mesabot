@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, CheckCheck, Clock, LifeBuoy, Paperclip, SendHorizontal, Star } from 'lucide-react';
-import Adjunto from './Adjunto.jsx';
+import { Bot, CheckCircle2, LifeBuoy, Paperclip, SendHorizontal, Star, X } from 'lucide-react';
+import Burbujas from './Burbujas.jsx';
+import Opciones from './Opciones.jsx';
 import { ACEPTA, adjuntar } from '../lib/archivos.js';
 import { ESTADOS, estaAbierto, opcionesDeNodo } from '@mesabot/shared';
 import Popup from './Popup.jsx';
@@ -9,23 +10,34 @@ import { api } from '../lib/api.js';
 import { avisarEscribiendo, sincronizar } from '../lib/sync.js';
 import { elegir, escalar, escribir, folioDe, nuevoTicket } from '../lib/conversacion.js';
 
-const hora = (ms) => new Date(ms).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
 const leer = (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
 const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } };
 
-export default function Chat({ tickets, mensajes, enLinea, elegido, setElegido, escribiendo }) {
+export default function Chat({ tickets, mensajes, enLinea, elegido, setElegido, escribiendo, verHistorial }) {
   const [popup, setPopup] = useState(null);
   const [borrador, setBorrador] = useState(() => leer('borrador'));
   const [error, setError] = useState('');
   const fin = useRef(null);
-  const avisados = useRef(new Set());
+  const avisados = useRef(new Set(leer('avisados').split(' ')));
 
   const abiertos = tickets.filter((t) => estaAbierto(t.estado));
   const ticket = abiertos.find((t) => t.id === elegido) ?? abiertos.at(-1);
   const enBot = ticket?.estado === 'diagnostico';
   const porCalificar = [...tickets].reverse().find((t) => t.estado === 'finalizado' && t.folio && !t.resuelto_por_bot && !t.calificacion);
 
-  useEffect(() => { fin.current?.scrollIntoView({ block: 'end' }); }, [mensajes.length, ticket?.estado, !!escribiendo]);
+  // Lo cerrado vive solo en el historial; aquí queda la conversación de lo que sigue abierto.
+  const idsAbiertos = new Set(abiertos.map((t) => t.id));
+  const visibles = mensajes.filter((m) => idsAbiertos.has(m.ticket_id));
+  const previos = useRef(null);
+  const [recienCerrado, setRecienCerrado] = useState(null);
+  useEffect(() => {
+    const cerrado = tickets.find((t) => previos.current?.has(t.id) && !estaAbierto(t.estado));
+    if (cerrado) setRecienCerrado(cerrado.id);
+    previos.current = idsAbiertos;
+  }, [tickets]);
+  const aviso = tickets.find((t) => t.id === recienCerrado && !estaAbierto(t.estado));
+
+  useEffect(() => { fin.current?.scrollIntoView({ block: 'end' }); }, [visibles.length, ticket?.estado, !!escribiendo, aviso?.id]);
 
   async function elegirArchivo(e) {
     const archivo = e.target.files[0];
@@ -71,6 +83,8 @@ export default function Chat({ tickets, mensajes, enLinea, elegido, setElegido, 
     const llave = `${t.id}:${t.estado}`;
     if (avisados.current.has(llave)) return;
     avisados.current.add(llave);
+    // La calificación se pide una sola vez; la confirmación vuelve a aparecer hasta que se responda.
+    if (t.estado === 'finalizado') guardar('avisados', `${leer('avisados')} ${llave}`.trim());
     t.estado === 'por_confirmar' ? preguntarResuelto(t) : calificar(t);
   }, [tickets, enLinea, popup]);
 
@@ -107,31 +121,35 @@ export default function Chat({ tickets, mensajes, enLinea, elegido, setElegido, 
 
   return (
     <>
-      {ticket && (
-        <div className="estatus-marco"><div className="estatus">
-          {abiertos.length > 1 && (
-            <div className="chips">
-              {abiertos.map((t) => <button key={t.id} className={t.id === ticket.id ? 'activo' : ''} onClick={() => setElegido(t.id)}>{folioDe(t)}</button>)}
-            </div>
-          )}
-          <div className="linea"><b>{folioDe(ticket)}</b><span className="mut">{ticket.categoria}</span><span className={`pill ${ESTADOS[ticket.estado].tono}`}>{ESTADOS[ticket.estado].etiqueta}</span></div>
-          <Avance estado={ticket.estado} />
-          {ticket.visita && <small>Visita: {new Date(ticket.visita).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })}{ticket.asignado && ` · atiende ${ticket.asignado}`}</small>}
-        </div></div>
-      )}
-
       <div className="mensajes" aria-live="polite">
-        {!mensajes.length && <div className="burbuja">Hola, soy MesaBot. Puedo ayudarte incluso sin internet.</div>}
-        {mensajes.map((m) => m.autor === 'sistema'
-          ? <div key={m.id} className="separador">{m.texto}</div>
-          : (
-            <div key={m.id} className={`burbuja ${m.autor === 'usuario' ? 'mia' : ''}`}>
-              {m.nombre && <b>{m.nombre}</b>}
-              {m.archivo_id ? <Adjunto m={m} /> : <span>{m.texto}</span>}
-              {m.error && <span className="error">No se envió: {m.error}</span>}
-              <time>{hora(m.creado)}{m.autor === 'usuario' && (!m.pendiente ? <CheckCheck size={14} aria-label="Enviado" /> : enLinea ? <Check size={14} aria-label="Guardado" /> : <Clock size={13} aria-label="Pendiente" />)}</time>
-            </div>
-          ))}
+        {ticket && (
+          <div className="estatus">
+            {abiertos.length > 1 && (
+              <div className="chips">
+                {abiertos.map((t) => <button key={t.id} className={t.id === ticket.id ? 'activo' : ''} onClick={() => setElegido(t.id)}>{folioDe(t)}</button>)}
+              </div>
+            )}
+            <div className="linea"><b>{folioDe(ticket)}</b><span className="mut">{ticket.categoria}</span><span className={`pill ${ESTADOS[ticket.estado].tono}`}>{ESTADOS[ticket.estado].etiqueta}</span></div>
+            <Avance estado={ticket.estado} />
+            {ticket.visita && <small>Visita: {new Date(ticket.visita).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })}{ticket.asignado && ` · atiende ${ticket.asignado}`}</small>}
+          </div>
+        )}
+        {aviso && (
+          <div className="cerrado" role="status">
+            <CheckCircle2 size={20} />
+            <div><b>{aviso.estado === 'finalizado' ? 'Ticket resuelto' : 'Solicitud cerrada'}</b><small>{folioDe(aviso)} quedó en tu historial.</small></div>
+            <button onClick={() => verHistorial()}>Ver</button>
+            <button onClick={() => setRecienCerrado(null)} aria-label="Ocultar aviso"><X size={14} /></button>
+          </div>
+        )}
+        {!ticket && (
+          <div className="bienvenida">
+            <span><Bot size={24} /></span>
+            <b>¿En qué te ayudo?</b>
+            <p>Toca «Solicitar ayuda». Funciono incluso sin internet.</p>
+          </div>
+        )}
+        <Burbujas mensajes={visibles} enLinea={enLinea} />
         {escribiendo && escribiendo.ticketId === ticket?.id && (
           <div className="burbuja escribe" aria-label={`${escribiendo.nombre} está escribiendo`}><i /><i /><i /></div>
         )}
@@ -140,9 +158,7 @@ export default function Chat({ tickets, mensajes, enLinea, elegido, setElegido, 
 
       <div className="pie">
         {error && <div className="error" role="alert">{error}</div>}
-        {enBot && opcionesDeNodo(ticket.arbol, ticket.nodo).map((o) => (
-          <button key={o.texto} className={`btn ${o.accion === 'escalar' ? 'p' : ''}`} onClick={() => (o.accion === 'escalar' ? pedirAgente() : elegir(ticket, o))}>{o.texto}</button>
-        ))}
+        {enBot && <Opciones opciones={opcionesDeNodo(ticket.arbol, ticket.nodo)} alElegir={(o) => (o.accion === 'escalar' ? pedirAgente() : elegir(ticket, o))} />}
         {ticket?.estado === 'por_confirmar' && <button className="btn p" disabled={!enLinea} onClick={() => preguntarResuelto(ticket)}>Confirmar solución</button>}
         {ticket?.estado === 'en_cola' && <button className="btn peligro" disabled={!enLinea} onClick={() => setPopup({ titulo: '¿Cancelar el ticket?', acciones: [{ texto: 'Sí, cancelar', principal: true, hacer: () => accion(ticket, 'cancelar') }, { texto: 'No' }] })}>Cancelar ticket</button>}
         {ticket && !enBot && (
@@ -152,7 +168,7 @@ export default function Chat({ tickets, mensajes, enLinea, elegido, setElegido, 
             <button className="btn p" aria-label="Enviar" disabled={!borrador.trim()}><SendHorizontal size={18} /></button>
           </form>
         )}
-        {!enBot && <button className={`btn ${ticket ? '' : 'p'}`} onClick={otraAyuda}><LifeBuoy size={18} />{tickets.length ? 'Solicitar otra ayuda' : 'Solicitar ayuda'}</button>}
+        {!enBot && <button className={`btn ${ticket ? '' : 'p'}`} onClick={otraAyuda}><LifeBuoy size={16} />{ticket ? 'Solicitar otra ayuda' : 'Solicitar ayuda'}</button>}
       </div>
 
       {popup && (

@@ -1,18 +1,20 @@
 import { useState } from 'react';
-import { ChevronRight, FileDown, Share2, Ticket } from 'lucide-react';
+import { ChevronRight, FileDown, MessageSquareText, Share2, Ticket } from 'lucide-react';
+import Burbujas from './Burbujas.jsx';
 import { ESTADOS, estaAbierto } from '@mesabot/shared';
 import { blobDePdf, descargar } from '../lib/archivos.js';
 import { folioDe } from '../lib/conversacion.js';
 
 const fecha = (v) => new Date(v).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
 
-export default function MisTickets({ tickets, abrir }) {
-  const [pestana, setPestana] = useState('curso');
+export default function MisTickets({ tickets, mensajes, abrir, inicial }) {
+  const [pestana, setPestana] = useState(inicial);
+  const [viendo, setViendo] = useState(null);
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState('');
   const curso = tickets.filter((t) => estaAbierto(t.estado));
-  const resueltos = tickets.filter((t) => t.estado === 'finalizado');
-  const lista = [...(pestana === 'curso' ? curso : resueltos)].reverse();
+  const cerrados = tickets.filter((t) => !estaAbierto(t.estado));
+  const lista = [...(pestana === 'curso' ? curso : cerrados)].reverse();
 
   async function pdf(t, compartir) {
     setError('');
@@ -30,7 +32,7 @@ export default function MisTickets({ tickets, abrir }) {
     <div className="lista">
       <div className="segmentos" role="tablist">
         <button role="tab" aria-selected={pestana === 'curso'} onClick={() => setPestana('curso')}>En curso ({curso.length})</button>
-        <button role="tab" aria-selected={pestana === 'resueltos'} onClick={() => setPestana('resueltos')}>Resueltos ({resueltos.length})</button>
+        <button role="tab" aria-selected={pestana === 'historial'} onClick={() => setPestana('historial')}>Historial ({cerrados.length})</button>
       </div>
       {error && <div className="error" role="alert">{error}</div>}
       {!lista.length && <div className="vacio"><Ticket size={40} /><p>{pestana === 'curso' ? 'No tienes solicitudes en curso.' : 'Aquí aparecerán tus reportes en PDF.'}</p></div>}
@@ -40,6 +42,10 @@ export default function MisTickets({ tickets, abrir }) {
           <div>{t.categoria}</div>
           <small className="mut">Reportado {fecha(t.creado)}{t.cerrado && <><br />Cerrado {fecha(t.cerrado)}</>}<br />{t.resuelto_por_bot ? 'Resuelto con el asistente' : t.asignado ? `Atendió: ${t.asignado}` : 'Sin asignar'}</small>
           {t.solucion && <p className="solucion">{t.solucion}</p>}
+          {!estaAbierto(t.estado) && (
+            <button className="ver" aria-expanded={viendo === t.id} onClick={() => setViendo(viendo === t.id ? null : t.id)}><MessageSquareText size={14} />{viendo === t.id ? 'Ocultar conversación' : 'Ver conversación'}</button>
+          )}
+          {viendo === t.id && <div className="mensajes pasada"><Burbujas mensajes={mensajes.filter((m) => m.ticket_id === t.id)} enLinea /></div>}
           <div className="ficha-pie">
             {estaAbierto(t.estado) && <button className="btn p" onClick={() => abrir(t.id)}>Abrir chat<ChevronRight size={16} /></button>}
             {t.estado === 'finalizado' && (t.folio ? <>
