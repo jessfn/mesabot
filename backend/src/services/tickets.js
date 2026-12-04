@@ -191,8 +191,19 @@ export function crearServicioTickets(db, avisar, notificar = () => {}) {
     }
   }
 
+  // Cada lado solo puede marcar como leído lo que escribió el otro, y solo los mensajes que de verdad mostró.
+  async function leer(usuario, id, ids) {
+    if (!Array.isArray(ids) || !ids.length || ids.length > 500 || !ids.every(idValido)) throw new HttpError(400, 'Envío no válido.');
+    const t = await visible(usuario, id);
+    const autores = usuario.rol === 'usuario' ? "('agente','tecnico')" : "('usuario')";
+    const marcas = ids.map((_, i) => `$${i + 3}`).join(', ');
+    const r = await db.query(`UPDATE mensajes SET leido = $1 WHERE ticket_id = $2 AND leido IS NULL AND autor IN ${autores} AND id IN (${marcas}) RETURNING id`,
+      [Date.now(), id, ...ids]);
+    if (r.rows.length) avisar(t.usuario_id);
+  }
+
   // Quién puede recibir el "escribiendo…" de este ticket.
   const destino = async (usuario, id) => (await visible(usuario, id)).usuario_id;
 
-  return { sincronizar, accion, responder, calificar, deUsuario, listar, detalle, adjuntar, archivo, cerrarVencidos, destino };
+  return { sincronizar, accion, responder, calificar, deUsuario, listar, detalle, adjuntar, archivo, cerrarVencidos, destino, leer };
 }

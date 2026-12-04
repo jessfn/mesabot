@@ -115,3 +115,20 @@ test('espera de agente: dura hasta que una persona contesta o el ticket avanza',
   }
 });
 
+test('lectura: cada lado marca solo lo que escribió el otro', async () => {
+  const [usuario, agente] = await Promise.all(['usuario', 'agente'].map(entrar));
+  const id = randomUUID(), mio = randomUUID();
+  await pedir('/mi/sync', usuario, { tickets: [{ id, categoria: 'Correo', estado: 'en_cola', creado: Date.now() }], mensajes: [{ id: mio, ticket_id: id, autor: 'usuario', texto: 'Ayuda' }] });
+  await pedir(`/tickets/${id}/mensajes`, agente, { texto: 'Hola' });
+  const ver = async () => (await pedir(`/tickets/${id}`, agente)).data.mensajes;
+  const suyo = (await ver()).find((m) => m.autor === 'agente').id;
+  const marcar = (token, ids) => pedir(`/tickets/${id}/leido`, token, { ids });
+
+  await marcar(usuario, [mio]);
+  await marcar(agente, [suyo]);
+  assert.ok((await ver()).every((m) => !m.leido), 'nadie marca sus propios mensajes');
+  assert.equal((await marcar(usuario, [])).status, 400);
+  await marcar(usuario, [suyo]);
+  await marcar(agente, [mio]);
+  assert.ok((await ver()).filter((m) => ['usuario', 'agente'].includes(m.autor)).every((m) => m.leido > 0));
+});

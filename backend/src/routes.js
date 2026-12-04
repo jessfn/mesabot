@@ -32,6 +32,7 @@ export function crearRutas({ db, auth, tickets, admin, almacen, avisarBot, push 
   r.post('/push/baja', usuario, async (req, res) => { await push.baja(req.usuario.id, req.body?.endpoint); res.json({ ok: true }); });
 
   // Compartidas y panel
+  r.post('/tickets/:id/leido', sesion, async (req, res) => { await tickets.leer(req.usuario, req.params.id, req.body?.ids); res.json({ ok: true }); });
   r.post('/tickets/:id/accion', sesion, async (req, res) => {
     await tickets.accion(req.usuario, req.params.id, req.body?.accion, req.body);
     res.json({ ok: true });

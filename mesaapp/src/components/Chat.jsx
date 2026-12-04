@@ -9,6 +9,7 @@ import Avance from './Avance.jsx';
 import Espera from './Espera.jsx';
 import Encontrado from './Encontrado.jsx';
 import { sonidoListo } from '../lib/sonido.js';
+import { useLectura } from '../lib/lectura.js';
 import { api } from '../lib/api.js';
 import { avisarEscribiendo, sincronizar } from '../lib/sync.js';
 import { elegir, escalar, escribir, folioDe, nuevoTicket } from '../lib/conversacion.js';
@@ -40,6 +41,7 @@ export default function Chat({ tickets, mensajes, enLinea, elegido, setElegido, 
     if (cerrado) setRecienCerrado(cerrado.id);
     previos.current = idsAbiertos;
   }, [tickets]);
+  useLectura(visibles, enLinea && !popup);
   const aviso = tickets.find((t) => t.id === recienCerrado && !estaAbierto(t.estado));
 
   // Celebración en cada ticket abierto que ya consiguió quien lo atienda.

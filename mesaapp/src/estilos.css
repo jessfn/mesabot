@@ -75,7 +75,6 @@ div.mensajes.pasada{flex:none;max-height:320px;border-radius:12px;padding:8px;fo
 /* Sin rebote de página: el encabezado, la barra y el menú se quedan fijos */
 html,body{overscroll-behavior:none}
 html:has(.app),body:has(.app){overflow:hidden}
-.app>header,.app>nav,.pie,.sinred{touch-action:manipulation}
 .lista,.pie{overscroll-behavior:contain}
 .lista>*{flex-shrink:0}
 .estatus .chips{scrollbar-width:none}
@@ -108,4 +107,9 @@ html:has(.app),body:has(.app){overflow:hidden}
 @keyframes brinca{0%,100%{transform:translateY(0)}45%{transform:translateY(-11px)}}
 @keyframes saluda{from{transform:rotate(-8deg)}to{transform:rotate(12deg)}}
 @keyframes fiesta{0%,100%{opacity:.35;transform:translateY(3px) scale(.8)}50%{opacity:1;transform:translateY(-5px) scale(1.15) rotate(25deg)}}
-
+/* Sin zoom: ni pellizco ni doble toque, y letra de 16px en campos para que iOS no se acerque al escribir */
+html,body,#root,#root *{touch-action:pan-x pan-y}
+input,textarea,select{font-size:16px}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+/* Visto */
+.burbuja time .visto{display:flex;align-items:center;gap:3px;color:#0a6cff;font-weight:700}

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ChevronRight, FileDown, MessageSquareText, Share2, Ticket } from 'lucide-react';
 import Burbujas from './Burbujas.jsx';
+import { useLectura } from '../lib/lectura.js';
 import { ESTADOS, estaAbierto } from '@mesabot/shared';
 import { blobDePdf, descargar } from '../lib/archivos.js';
 import { folioDe } from '../lib/conversacion.js';
@@ -14,6 +15,7 @@ export default function MisTickets({ tickets, mensajes, abrir, inicial }) {
   const [ocupado, setOcupado] = useState('');
   const curso = tickets.filter((t) => estaAbierto(t.estado));
   const cerrados = tickets.filter((t) => !estaAbierto(t.estado));
+  useLectura(mensajes.filter((m) => m.ticket_id === viendo), !!viendo);
   const lista = [...(pestana === 'curso' ? curso : cerrados)].reverse();
 
   async function pdf(t, compartir) {

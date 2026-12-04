@@ -16,4 +16,8 @@ registerSW({
   }
 });
 
+// iOS ignora la etiqueta viewport al pellizcar: se cancela el gesto.
+for (const gesto of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(gesto, (e) => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+
 createRoot(document.getElementById('root')).render(<App />);

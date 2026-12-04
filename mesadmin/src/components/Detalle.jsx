@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { FileDown, FileText, Paperclip, SendHorizontal, X } from 'lucide-react';
-import { ESTADOS, accionesPara, estaAbierto } from '@mesabot/shared';
+import { CheckCheck, FileDown, FileText, Paperclip, SendHorizontal, X } from 'lucide-react';
+import { ESTADOS, accionesPara, estaAbierto, porMarcar } from '@mesabot/shared';
 import { api, bajarBlob, guardarComo, subir } from '../lib/api.js';
 import { fecha } from '../lib/formato.js';
 
@@ -35,6 +35,17 @@ export default function Detalle({ id, rol, revision, alCerrar, escribiendo, avis
 
   const cargar = () => api(`/tickets/${id}`).then(setD).catch((e) => setError(e.message));
   useEffect(() => { cargar(); }, [id, revision]);
+  // Lo que escribió el usuario queda como visto mientras el ticket esté abierto en una pestaña a la vista.
+  const [aLaVista, setALaVista] = useState(() => !document.hidden);
+  useEffect(() => {
+    const cambiar = () => setALaVista(!document.hidden);
+    document.addEventListener('visibilitychange', cambiar);
+    return () => document.removeEventListener('visibilitychange', cambiar);
+  }, []);
+  useEffect(() => {
+    if (!d || !aLaVista || d.ticket.id !== id) return;
+    for (const [ticket, ids] of porMarcar(d.mensajes, ['usuario'])) api(`/tickets/${ticket}/leido`, { ids: ids.slice(0, 500) }).catch(() => {});
+  }, [d, aLaVista]);
   useEffect(() => { fin.current?.scrollIntoView({ block: 'nearest' }); }, [d?.mensajes.length, !!teclea]);
 
   async function intentar(fn) {
@@ -77,7 +88,13 @@ export default function Detalle({ id, rol, revision, alCerrar, escribiendo, avis
                   <div key={m.id} className={`msg ${m.autor}`}>
                     {m.autor !== 'sistema' && <b>{m.nombre ?? (m.autor === 'bot' ? 'Bot' : t.usuario)}</b>}
                     {m.archivo_id ? <Adjunto m={m} onError={setError} /> : <span>{m.texto}</span>}
-                    {m.autor !== 'sistema' && <time>{new Date(m.creado).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}</time>}
+                    {m.autor !== 'sistema' && (
+                      <time>{new Date(m.creado).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}
+                        {(m.autor === 'agente' || m.autor === 'tecnico') && (m.leido
+                          ? <span className="visto" title={`Visto ${fecha(m.leido)}`}><CheckCheck size={15} strokeWidth={3} />Visto</span>
+                          : <CheckCheck size={13} aria-label="Enviado, sin leer" />)}
+                      </time>
+                    )}
                   </div>
                 ))}
                 {teclea && <div className="msg escribe" aria-label={`${teclea.nombre} está escribiendo`}><i /><i /><i /></div>}

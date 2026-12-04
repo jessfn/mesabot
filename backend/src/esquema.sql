@@ -37,3 +37,6 @@ CREATE TABLE IF NOT EXISTS suscripciones(
   endpoint TEXT PRIMARY KEY, usuario_id INTEGER NOT NULL REFERENCES usuarios(id), token TEXT NOT NULL,
   p256dh TEXT NOT NULL, auth TEXT NOT NULL, creado BIGINT NOT NULL);
 CREATE INDEX IF NOT EXISTS suscripciones_usuario ON suscripciones(usuario_id);
+
+-- Versión 4: acuse de lectura
+ALTER TABLE mensajes ADD COLUMN IF NOT EXISTS leido BIGINT;
