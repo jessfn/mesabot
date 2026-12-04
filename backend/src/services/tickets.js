@@ -122,7 +122,7 @@ export function crearServicioTickets(db, avisar, notificar = () => {}) {
     if (!limpio) throw new HttpError(400, 'Escribe un mensaje.');
     await insertarMensaje(db, { usuarioId: t.usuario_id, ticketId: id, autor: usuario.rol === 'tecnico' ? 'tecnico' : 'agente', nombre: usuario.nombre, cuerpo: limpio });
     avisar(t.usuario_id);
-    notificarCambio(t, usuario.nombre, limpio);
+    notificarCambio(t, usuario.nombre, limpio); // incluye la primera respuesta, la que termina la espera
   }
 
   async function calificar(usuario, id, estrellas) {

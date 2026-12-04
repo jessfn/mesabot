@@ -76,6 +76,7 @@ La contraseña de la base se pide al instalar y queda en `backend/.env` (fuera d
 
 ## Funciones
 
+- Al pasar a un agente, la app muestra la búsqueda animada con un sonido suave (se puede silenciar), celebra cuando lo encuentra y no permite escribir hasta que alguien de la mesa conteste.
 - Notificaciones push con la app cerrada (mensajes, archivos y cambios de estatus). Requiere HTTPS y que el usuario las active; en iPhone, además, instalar la app en la pantalla de inicio.
 - Chat en tiempo real con indicador de "escribiendo" en ambos lados, imágenes y archivos (máximo 8 MB).
 - Al resolver se documenta el trabajo realizado; el ticket finalizado genera un reporte PDF.

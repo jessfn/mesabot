@@ -3,9 +3,12 @@ import { Bot, CheckCircle2, LifeBuoy, Paperclip, SendHorizontal, Star, X } from 
 import Burbujas from './Burbujas.jsx';
 import Opciones from './Opciones.jsx';
 import { ACEPTA, adjuntar } from '../lib/archivos.js';
-import { ESTADOS, estaAbierto, opcionesDeNodo } from '@mesabot/shared';
+import { ESTADOS, esperandoAgente, estaAbierto, opcionesDeNodo } from '@mesabot/shared';
 import Popup from './Popup.jsx';
 import Avance from './Avance.jsx';
+import Espera from './Espera.jsx';
+import Encontrado from './Encontrado.jsx';
+import { sonidoListo } from '../lib/sonido.js';
 import { api } from '../lib/api.js';
 import { avisarEscribiendo, sincronizar } from '../lib/sync.js';
 import { elegir, escalar, escribir, folioDe, nuevoTicket } from '../lib/conversacion.js';
@@ -23,6 +26,8 @@ export default function Chat({ tickets, mensajes, enLinea, elegido, setElegido, 
   const abiertos = tickets.filter((t) => estaAbierto(t.estado));
   const ticket = abiertos.find((t) => t.id === elegido) ?? abiertos.at(-1);
   const enBot = ticket?.estado === 'diagnostico';
+  const enEspera = esperandoAgente(ticket, mensajes);
+  const teclea = escribiendo && escribiendo.ticketId === ticket?.id ? escribiendo.nombre : null;
   const porCalificar = [...tickets].reverse().find((t) => t.estado === 'finalizado' && t.folio && !t.resuelto_por_bot && !t.calificacion);
 
   // Lo cerrado vive solo en el historial; aquí queda la conversación de lo que sigue abierto.
@@ -36,6 +41,25 @@ export default function Chat({ tickets, mensajes, enLinea, elegido, setElegido, 
     previos.current = idsAbiertos;
   }, [tickets]);
   const aviso = tickets.find((t) => t.id === recienCerrado && !estaAbierto(t.estado));
+
+  // Celebración en cada ticket abierto que ya consiguió quien lo atienda.
+  const antes = {};
+  let alFinal = null;
+  for (const t of abiertos) {
+    if (t.estado === 'diagnostico' || esperandoAgente(t, mensajes)) continue;
+    const primero = mensajes.find((m) => m.ticket_id === t.id && (m.autor === 'agente' || m.autor === 'tecnico'));
+    if (primero) antes[primero.id] = <Encontrado nombre={primero.nombre} />;
+    else if (t.id === ticket?.id && t.asignado) alFinal = <Encontrado nombre={t.asignado} />;
+  }
+
+  // Campanita solo cuando la espera termina frente a la persona, no al volver a abrir el chat.
+  const buscados = useRef(new Set());
+  useEffect(() => {
+    for (const t of abiertos) {
+      if (esperandoAgente(t, mensajes)) buscados.current.add(t.id);
+      else if (buscados.current.delete(t.id)) sonidoListo();
+    }
+  }, [tickets, mensajes]);
 
   // La barra va encima de la conversación, no dentro: así el rebote del scroll no la despega.
   // Su alto cambia (visita, varios tickets), por eso se mide para reservarle el espacio.
@@ -51,7 +75,7 @@ export default function Chat({ tickets, mensajes, enLinea, elegido, setElegido, 
     return () => { observador.disconnect(); zona.style.removeProperty('--barra'); };
   }, []);
 
-  useEffect(() => { fin.current?.scrollIntoView({ block: 'end' }); }, [visibles.length, ticket?.estado, !!escribiendo, aviso?.id]);
+  useEffect(() => { fin.current?.scrollIntoView({ block: 'end' }); }, [visibles.length, ticket?.estado, !!escribiendo, aviso?.id, enEspera]);
 
   async function elegirArchivo(e) {
     const archivo = e.target.files[0];
@@ -164,9 +188,11 @@ export default function Chat({ tickets, mensajes, enLinea, elegido, setElegido, 
             <p>Toca «Solicitar ayuda». Funciono incluso sin internet.</p>
           </div>
         )}
-        <Burbujas mensajes={visibles} enLinea={enLinea} />
-        {escribiendo && escribiendo.ticketId === ticket?.id && (
-          <div className="burbuja escribe" aria-label={`${escribiendo.nombre} está escribiendo`}><i /><i /><i /></div>
+        <Burbujas mensajes={visibles} enLinea={enLinea} antes={antes} />
+        {alFinal}
+        {enEspera && <Espera ticket={ticket} enLinea={enLinea} escribiendo={teclea} />}
+        {!enEspera && teclea && (
+          <div className="burbuja escribe" aria-label={`${teclea} está escribiendo`}><i /><i /><i /></div>
         )}
         <div ref={fin} />
       </div>
@@ -177,7 +203,7 @@ export default function Chat({ tickets, mensajes, enLinea, elegido, setElegido, 
         {enBot && <Opciones opciones={opcionesDeNodo(ticket.arbol, ticket.nodo)} alElegir={(o) => (o.accion === 'escalar' ? pedirAgente() : elegir(ticket, o))} />}
         {ticket?.estado === 'por_confirmar' && <button className="btn p" disabled={!enLinea} onClick={() => preguntarResuelto(ticket)}>Confirmar solución</button>}
         {ticket?.estado === 'en_cola' && <button className="btn peligro" disabled={!enLinea} onClick={() => setPopup({ titulo: '¿Cancelar el ticket?', acciones: [{ texto: 'Sí, cancelar', principal: true, hacer: () => accion(ticket, 'cancelar') }, { texto: 'No' }] })}>Cancelar ticket</button>}
-        {ticket && !enBot && (
+        {ticket && !enBot && !enEspera && (
           <form onSubmit={enviarTexto}>
             <label className="btn clip" aria-label="Adjuntar archivo o foto"><Paperclip size={18} /><input type="file" accept={ACEPTA} onChange={elegirArchivo} /></label>
             <input id="mensaje" aria-label="Mensaje" placeholder={enLinea ? 'Escribe un mensaje' : 'Se enviará al volver la señal'} value={borrador} maxLength={2000} onChange={(e) => { setBorrador(e.target.value); avisarEscribiendo(ticket.id); }} />

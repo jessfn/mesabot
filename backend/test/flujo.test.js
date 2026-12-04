@@ -1,7 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { ARBOL_INICIAL, validarArbol } from '@mesabot/shared';
+import { ARBOL_INICIAL, esperandoAgente, validarArbol } from '@mesabot/shared';
 import { crearApp } from '../src/app.js';
 import { CLAVE_DEMO } from '../src/seed.js';
 
@@ -103,5 +103,15 @@ test('notificaciones: llegan al dueño del ticket y se apagan al cerrar sesión'
   await pedir(`/tickets/${id}/mensajes`, agente, { texto: '¿Sigues ahí?' });
   await llegar();
   assert.equal(enviados.length, 2, 'sin sesión no se envía');
+});
+
+test('espera de agente: dura hasta que una persona contesta o el ticket avanza', () => {
+  const t = { id: 'a', estado: 'en_cola' };
+  assert.ok(esperandoAgente(t, [{ ticket_id: 'a', autor: 'bot' }, { ticket_id: 'b', autor: 'agente' }]));
+  assert.ok(esperandoAgente({ ...t, estado: 'en_revision' }, []), 'tomado pero sin respuesta');
+  assert.ok(!esperandoAgente({ ...t, estado: 'en_revision' }, [{ ticket_id: 'a', autor: 'agente' }]));
+  for (const estado of ['diagnostico', 'esperando_usuario', 'visita_programada', 'por_confirmar', 'finalizado']) {
+    assert.ok(!esperandoAgente({ ...t, estado }, []), estado);
+  }
 });
 
