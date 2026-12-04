@@ -4,6 +4,7 @@ import Adjunto from './Adjunto.jsx';
 import { ACEPTA, adjuntar } from '../lib/archivos.js';
 import { ESTADOS, estaAbierto, opcionesDeNodo } from '@mesabot/shared';
 import Popup from './Popup.jsx';
+import Avance from './Avance.jsx';
 import { api } from '../lib/api.js';
 import { avisarEscribiendo, sincronizar } from '../lib/sync.js';
 import { elegir, escalar, escribir, folioDe, nuevoTicket } from '../lib/conversacion.js';
@@ -107,16 +108,16 @@ export default function Chat({ tickets, mensajes, enLinea, elegido, setElegido, 
   return (
     <>
       {ticket && (
-        <div className="estatus">
+        <div className="estatus-marco"><div className="estatus">
           {abiertos.length > 1 && (
             <div className="chips">
               {abiertos.map((t) => <button key={t.id} className={t.id === ticket.id ? 'activo' : ''} onClick={() => setElegido(t.id)}>{folioDe(t)}</button>)}
             </div>
           )}
           <div className="linea"><b>{folioDe(ticket)}</b><span className="mut">{ticket.categoria}</span><span className={`pill ${ESTADOS[ticket.estado].tono}`}>{ESTADOS[ticket.estado].etiqueta}</span></div>
-          <div className="pasos">{[1, 2, 3, 4].map((n) => <i key={n} className={n <= ESTADOS[ticket.estado].paso ? 'on' : ''} />)}</div>
+          <Avance estado={ticket.estado} />
           {ticket.visita && <small>Visita: {new Date(ticket.visita).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })}{ticket.asignado && ` · atiende ${ticket.asignado}`}</small>}
-        </div>
+        </div></div>
       )}
 
       <div className="mensajes" aria-live="polite">

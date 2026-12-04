@@ -4,9 +4,19 @@ header b,header small{display:block;line-height:1.25}header small{opacity:.85;fo
 header button{margin-left:auto;display:flex;gap:6px;background:#ffffff22;color:#fff;border:0;border-radius:99px;padding:7px 12px}
 .avatar{width:38px;height:38px;border-radius:50%;background:#ffffff26;display:grid;place-items:center}
 .sinred{background:var(--warns);color:var(--warn);font-size:12px;font-weight:700;display:flex;gap:6px;justify-content:center;align-items:center;padding:5px}
-.estatus{background:var(--card);border-bottom:1px solid var(--line);padding:10px 14px;font-size:13px}
+.estatus-marco{flex-shrink:0;padding:0 10px 8px}
+.estatus{background:var(--card);border:1px solid var(--line);border-top:0;border-radius:0 0 18px 18px;padding:9px 12px 10px;font-size:13px;box-shadow:var(--sombra)}
 .linea{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.linea .pill{margin-left:auto}
-.pasos{display:flex;gap:4px;margin:8px 0 2px}.pasos i{flex:1;height:4px;border-radius:4px;background:var(--line);transition:background .3s}.pasos i.on{background:var(--oro)}
+.avance{display:flex;list-style:none;margin:11px 0 2px;padding:0}
+.avance li{flex:1;position:relative;text-align:center;font-size:11px;line-height:1.3;color:var(--mut)}
+.avance b{display:flex;width:30px;height:30px;margin:0 auto 6px;border-radius:50%;align-items:center;justify-content:center;background:#f1ede6;transition:background .4s,color .4s}
+.avance u{position:absolute;top:13px;left:calc(50% + 21px);width:calc(100% - 42px);height:4px;border-radius:4px;background:var(--line);overflow:hidden}
+.avance u::after{content:"";position:absolute;inset:0;width:0;border-radius:4px;background:var(--ok);transition:width .6s}
+.avance .ok{color:var(--ok)}.avance .ok b{background:var(--ok);color:#fff}.avance .ok u::after{width:100%}
+.avance .ya{color:var(--acc-osc);font-weight:700}.avance .ya b{background:var(--acc);color:#fff;animation:pulso 1.8s ease-in-out infinite}
+.avance .ya u::after{width:100%;background:repeating-linear-gradient(90deg,var(--acc) 0 8px,transparent 8px 14px);background-size:14px 100%;animation:corre .6s linear infinite}
+@keyframes corre{to{background-position:14px 0}}
+@keyframes pulso{0%,100%{box-shadow:0 0 0 0 #9b224759}50%{box-shadow:0 0 0 4px #9b22472e}}
 .chips{display:flex;gap:6px;overflow-x:auto;margin-bottom:8px}
 .chips button{border:1px solid var(--line);background:none;border-radius:99px;padding:3px 10px;font-size:12px;white-space:nowrap}.chips .activo{background:var(--accs);border-color:var(--acc)}
 .mensajes{flex:1;min-height:0;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:6px}
