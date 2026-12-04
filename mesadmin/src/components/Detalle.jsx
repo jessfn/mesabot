@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { CheckCheck, FileDown, FileText, Paperclip, SendHorizontal, X } from 'lucide-react';
+import { FileDown, FileText, Paperclip, SendHorizontal, X } from 'lucide-react';
 import { ESTADOS, accionesPara, estaAbierto, porMarcar } from '@mesabot/shared';
 import { api, bajarBlob, guardarComo, subir } from '../lib/api.js';
 import { fecha } from '../lib/formato.js';
+import Palomitas from './Palomitas.jsx';
 
 function Adjunto({ m, onError }) {
   const [url, setUrl] = useState(null);
@@ -90,9 +91,7 @@ export default function Detalle({ id, rol, revision, alCerrar, escribiendo, avis
                     {m.archivo_id ? <Adjunto m={m} onError={setError} /> : <span>{m.texto}</span>}
                     {m.autor !== 'sistema' && (
                       <time>{new Date(m.creado).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}
-                        {(m.autor === 'agente' || m.autor === 'tecnico') && (m.leido
-                          ? <span className="visto" title={`Visto ${fecha(m.leido)}`}><CheckCheck size={15} strokeWidth={3} />Visto</span>
-                          : <CheckCheck size={13} aria-label="Enviado, sin leer" />)}
+                        {(m.autor === 'agente' || m.autor === 'tecnico') && <Palomitas m={m} />}
                       </time>
                     )}
                   </div>

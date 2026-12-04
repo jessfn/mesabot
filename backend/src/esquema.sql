@@ -40,3 +40,7 @@ CREATE INDEX IF NOT EXISTS suscripciones_usuario ON suscripciones(usuario_id);
 
 -- Versión 4: acuse de lectura
 ALTER TABLE mensajes ADD COLUMN IF NOT EXISTS leido BIGINT;
+
+-- Versión 5: acuse de entrega
+ALTER TABLE mensajes ADD COLUMN IF NOT EXISTS entregado BIGINT;
+UPDATE mensajes SET entregado = leido WHERE entregado IS NULL AND leido IS NOT NULL;

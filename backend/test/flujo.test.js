@@ -132,3 +132,23 @@ test('lectura: cada lado marca solo lo que escribió el otro', async () => {
   await marcar(agente, [mio]);
   assert.ok((await ver()).filter((m) => ['usuario', 'agente'].includes(m.autor)).every((m) => m.leido > 0));
 });
+
+test('palomitas: entregado cuando el otro lado descarga, leído cuando lo abre', async () => {
+  const [usuario, agente] = await Promise.all(['usuario', 'agente'].map(entrar));
+  const id = randomUUID(), mio = randomUUID();
+  const r = await pedir('/mi/sync', usuario, { tickets: [{ id, categoria: 'Correo', estado: 'en_cola', creado: Date.now() }], mensajes: [{ id: mio, ticket_id: id, autor: 'usuario', texto: 'Ayuda' }] });
+  const de = (data, i) => data.mensajes.find((m) => m.id === i);
+  assert.ok(!de(r.data, mio).entregado, 'la mesa aún no lo descarga');
+  await pedir('/tickets', agente);
+  const visto = (await pedir('/mi/estado', usuario)).data;
+  assert.ok(de(visto, mio).entregado && !de(visto, mio).leido);
+
+  await pedir(`/tickets/${id}/mensajes`, agente, { texto: 'Hola' });
+  const detalle = async () => (await pedir(`/tickets/${id}`, agente)).data.mensajes.find((m) => m.autor === 'agente');
+  assert.ok(!(await detalle()).entregado);
+  await pedir('/mi/estado', usuario);
+  const d = await detalle();
+  assert.ok(d.entregado && !d.leido);
+  await pedir(`/tickets/${id}/leido`, usuario, { ids: [d.id] });
+  assert.ok((await detalle()).leido);
+});

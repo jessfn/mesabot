@@ -112,4 +112,4 @@ html,body,#root,#root *{touch-action:pan-x pan-y}
 input,textarea,select{font-size:16px}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 /* Visto */
-.burbuja time .visto{display:flex;align-items:center;gap:3px;color:#0a6cff;font-weight:700}
+.palomitas{display:inline-flex;align-items:center;color:#8b8386}.palomitas.leida{color:#139cf0}

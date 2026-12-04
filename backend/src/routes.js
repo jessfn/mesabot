@@ -16,10 +16,11 @@ export function crearRutas({ db, auth, tickets, admin, almacen, avisarBot, push 
   r.post('/auth/salir', sesion, async (req, res) => { await auth.salir(req.token); res.json({ ok: true }); });
 
   // App móvil
-  r.get('/mi/estado', usuario, async (req, res) => res.json(await tickets.deUsuario(req.usuario.id)));
+  const miEstado = async (req, res) => { await tickets.recibirUsuario(req.usuario.id); res.json(await tickets.deUsuario(req.usuario.id)); };
+  r.get('/mi/estado', usuario, miEstado);
   r.post('/mi/sync', usuario, async (req, res) => {
     await tickets.sincronizar(req.usuario, req.body || {});
-    res.json(await tickets.deUsuario(req.usuario.id));
+    await miEstado(req, res);
   });
   r.post('/tickets/:id/calificar', usuario, async (req, res) => {
     await tickets.calificar(req.usuario, req.params.id, req.body?.estrellas);
@@ -37,7 +38,7 @@ export function crearRutas({ db, auth, tickets, admin, almacen, avisarBot, push 
     await tickets.accion(req.usuario, req.params.id, req.body?.accion, req.body);
     res.json({ ok: true });
   });
-  r.get('/tickets', staff, async (req, res) => res.json(await tickets.listar(req.usuario)));
+  r.get('/tickets', staff, async (req, res) => { await tickets.recibirMesa(req.usuario); res.json(await tickets.listar(req.usuario)); });
   r.get('/tickets/:id', staff, async (req, res) => res.json(await tickets.detalle(req.usuario, req.params.id)));
   r.post('/tickets/:id/mensajes', staff, async (req, res) => {
     await tickets.responder(req.usuario, req.params.id, req.body?.texto);

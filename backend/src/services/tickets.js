@@ -133,6 +133,14 @@ export function crearServicioTickets(db, avisar, notificar = () => {}) {
     avisar(t.usuario_id);
   }
 
+  // "Entregado": el otro lado ya descargó el mensaje, aunque todavía no lo haya abierto.
+  async function entregar(condicion, params = []) {
+    const r = await db.query(`UPDATE mensajes SET entregado = $1 WHERE entregado IS NULL AND ${condicion} RETURNING usuario_id`, [Date.now(), ...params]);
+    for (const uid of new Set(r.rows.map((x) => x.usuario_id))) avisar(uid);
+  }
+  const recibirUsuario = (uid) => entregar("autor IN ('agente','tecnico') AND usuario_id = $2", [uid]);
+  const recibirMesa = (usuario) => entregar(`autor = 'usuario' AND ticket_id IN (SELECT id FROM tickets${usuario.rol === 'tecnico' ? ' WHERE visita IS NOT NULL' : ''})`);
+
   const deUsuario = async (uid) => ({
     tickets: (await todas(db, `${SELECT} WHERE t.usuario_id = $1 ORDER BY t.numero`, [uid])).map(formato),
     mensajes: await todas(db, `${MENSAJES} WHERE m.usuario_id = $1 ORDER BY m.creado`, [uid])
@@ -197,7 +205,7 @@ export function crearServicioTickets(db, avisar, notificar = () => {}) {
     const t = await visible(usuario, id);
     const autores = usuario.rol === 'usuario' ? "('agente','tecnico')" : "('usuario')";
     const marcas = ids.map((_, i) => `$${i + 3}`).join(', ');
-    const r = await db.query(`UPDATE mensajes SET leido = $1 WHERE ticket_id = $2 AND leido IS NULL AND autor IN ${autores} AND id IN (${marcas}) RETURNING id`,
+    const r = await db.query(`UPDATE mensajes SET leido = $1, entregado = COALESCE(entregado, $1) WHERE ticket_id = $2 AND leido IS NULL AND autor IN ${autores} AND id IN (${marcas}) RETURNING id`,
       [Date.now(), id, ...ids]);
     if (r.rows.length) avisar(t.usuario_id);
   }
@@ -205,5 +213,5 @@ export function crearServicioTickets(db, avisar, notificar = () => {}) {
   // Quién puede recibir el "escribiendo…" de este ticket.
   const destino = async (usuario, id) => (await visible(usuario, id)).usuario_id;
 
-  return { sincronizar, accion, responder, calificar, deUsuario, listar, detalle, adjuntar, archivo, cerrarVencidos, destino, leer };
+  return { sincronizar, accion, responder, calificar, deUsuario, listar, detalle, adjuntar, archivo, cerrarVencidos, destino, leer, recibirUsuario, recibirMesa };
 }
