@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bot, CheckCircle2, LifeBuoy, Paperclip, SendHorizontal, Star, X } from 'lucide-react';
 import Burbujas from './Burbujas.jsx';
 import Opciones from './Opciones.jsx';
@@ -36,6 +36,20 @@ export default function Chat({ tickets, mensajes, enLinea, elegido, setElegido, 
     previos.current = idsAbiertos;
   }, [tickets]);
   const aviso = tickets.find((t) => t.id === recienCerrado && !estaAbierto(t.estado));
+
+  // La barra va encima de la conversación, no dentro: así el rebote del scroll no la despega.
+  // Su alto cambia (visita, varios tickets), por eso se mide para reservarle el espacio.
+  const medirBarra = useCallback((barra) => {
+    const zona = barra.parentElement;
+    const observador = new ResizeObserver(() => {
+      const lista = zona.querySelector('.mensajes');
+      const alFinal = lista.scrollHeight - lista.scrollTop - lista.clientHeight < 40;
+      zona.style.setProperty('--barra', `${barra.offsetHeight}px`);
+      if (alFinal) lista.scrollTop = lista.scrollHeight;
+    });
+    observador.observe(barra);
+    return () => { observador.disconnect(); zona.style.removeProperty('--barra'); };
+  }, []);
 
   useEffect(() => { fin.current?.scrollIntoView({ block: 'end' }); }, [visibles.length, ticket?.estado, !!escribiendo, aviso?.id]);
 
@@ -121,9 +135,9 @@ export default function Chat({ tickets, mensajes, enLinea, elegido, setElegido, 
 
   return (
     <>
-      <div className="mensajes" aria-live="polite">
+      <div className="conversacion">
         {ticket && (
-          <div className="estatus">
+          <div className="estatus" ref={medirBarra}>
             {abiertos.length > 1 && (
               <div className="chips">
                 {abiertos.map((t) => <button key={t.id} className={t.id === ticket.id ? 'activo' : ''} onClick={() => setElegido(t.id)}>{folioDe(t)}</button>)}
@@ -134,6 +148,7 @@ export default function Chat({ tickets, mensajes, enLinea, elegido, setElegido, 
             {ticket.visita && <small>Visita: {new Date(ticket.visita).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })}{ticket.asignado && ` · atiende ${ticket.asignado}`}</small>}
           </div>
         )}
+      <div className="mensajes" aria-live="polite">
         {aviso && (
           <div className="cerrado" role="status">
             <CheckCircle2 size={20} />
@@ -154,6 +169,7 @@ export default function Chat({ tickets, mensajes, enLinea, elegido, setElegido, 
           <div className="burbuja escribe" aria-label={`${escribiendo.nombre} está escribiendo`}><i /><i /><i /></div>
         )}
         <div ref={fin} />
+      </div>
       </div>
 
       <div className="pie">

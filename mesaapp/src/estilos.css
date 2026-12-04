@@ -4,8 +4,9 @@ header b,header small{display:block;line-height:1.25}header small{opacity:.85;fo
 header button{margin-left:auto;display:flex;gap:6px;background:#ffffff22;color:#fff;border:0;border-radius:99px;padding:7px 12px}
 .avatar{width:38px;height:38px;border-radius:50%;background:#ffffff26;display:grid;place-items:center}
 .sinred{background:var(--warns);color:var(--warn);font-size:12px;font-weight:700;display:flex;gap:6px;justify-content:center;align-items:center;padding:5px}
-.mensajes:has(>.estatus){padding-top:0}
-.estatus{position:sticky;top:0;z-index:2;flex-shrink:0;margin:0 -2px 4px;background:var(--card);border-radius:0 0 18px 18px;padding:9px 12px 10px;font-size:13px;box-shadow:0 6px 16px #3d0c201f}
+.conversacion{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
+.conversacion>.mensajes{padding-top:calc(var(--barra,0px) + 8px);overscroll-behavior:contain;scroll-padding-top:var(--barra,0px)}
+.estatus{position:absolute;top:0;left:10px;right:10px;z-index:2;background:var(--card);border-radius:0 0 18px 18px;padding:9px 12px 10px;font-size:13px;box-shadow:0 6px 16px #3d0c201f}
 .linea{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.linea .pill{margin-left:auto}
 .avance{display:flex;list-style:none;margin:11px 0 2px;padding:0}
 .avance li{flex:1;position:relative;text-align:center;font-size:11px;line-height:1.3;color:var(--mut)}
@@ -71,3 +72,10 @@ div.mensajes.pasada{flex:none;max-height:320px;border-radius:12px;padding:8px;fo
 .franja{display:flex;align-items:center;gap:8px;flex-shrink:0;padding:7px 10px;background:var(--warns);color:var(--warn);font-size:12px;font-weight:600}
 .franja span{flex:1}.franja button{border:0;border-radius:99px;background:var(--acc);color:#fff;font-size:12px;font-weight:700;padding:5px 12px}
 .franja button.x{display:grid;place-items:center;background:none;color:inherit;padding:4px}
+/* Sin rebote de página: el encabezado, la barra y el menú se quedan fijos */
+html,body{overscroll-behavior:none}
+html:has(.app),body:has(.app){overflow:hidden}
+.app>header,.app>nav,.pie,.sinred{touch-action:manipulation}
+.lista,.pie{overscroll-behavior:contain}
+.lista>*{flex-shrink:0}
+.estatus .chips{scrollbar-width:none}
