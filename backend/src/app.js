@@ -10,8 +10,9 @@ import { crearRutas } from './routes.js';
 import { crearServicioTickets } from './services/tickets.js';
 import { crearAlmacen } from './services/archivos.js';
 import { crearServicioAdmin } from './services/admin.js';
+import { crearServicioPush } from './services/push.js';
 
-export async function crearApp(rutaDb, { origen = process.env.CORS_ORIGIN, carpeta } = {}) {
+export async function crearApp(rutaDb, { origen = process.env.CORS_ORIGIN, carpeta, enviarPush } = {}) {
   const db = await abrirDb(rutaDb);
   const auth = crearAuth(db);
   const app = express();
@@ -29,7 +30,10 @@ export async function crearApp(rutaDb, { origen = process.env.CORS_ORIGIN, carpe
   // Solo se avisa que algo cambió; cada cliente vuelve a pedir lo que puede ver.
   const avisar = (usuarioId) => io.to([`u:${usuarioId}`, 'staff']).emit('cambio');
   const avisarBot = () => io.emit('bot');
-  const tickets = crearServicioTickets(db, avisar);
+  const push = crearServicioPush(db, { asunto: origen?.startsWith('https://') ? origen : 'https://mesadeservicio.geodatos.com.mx', enviar: enviarPush });
+  // Se envía sin esperar: un servicio de avisos lento no debe frenar la atención.
+  const notificar = (usuarioId, aviso) => push.notificar(usuarioId, aviso).catch((e) => console.error('Avisos:', e.message));
+  const tickets = crearServicioTickets(db, avisar, notificar);
   const admin = crearServicioAdmin(db, (id) => io.in(`id:${id}`).disconnectSockets(true));
   const almacen = crearAlmacen(carpeta || process.env.ARCHIVOS || mkdtempSync(join(tmpdir(), 'mesabot-')));
 
@@ -55,7 +59,7 @@ export async function crearApp(rutaDb, { origen = process.env.CORS_ORIGIN, carpe
     next();
   });
   app.use(express.json({ limit: '1mb' }));
-  app.use('/api', crearRutas({ db, auth, tickets, admin, almacen, avisarBot }));
+  app.use('/api', crearRutas({ db, auth, tickets, admin, almacen, avisarBot, push }));
   app.use((err, _req, res, _next) => {
     const status = err.status || 500;
     if (status >= 500) console.error(err);

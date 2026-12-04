@@ -68,3 +68,6 @@ nav .activo{color:var(--acc);font-weight:700}
 .cerrado button{display:grid;place-items:center;border:0;border-radius:99px;background:#fff;color:var(--ok);font-weight:700;font-size:12px;padding:5px 10px}
 .ver{align-self:flex-start;display:flex;gap:6px;align-items:center;background:none;border:0;padding:2px 0;color:var(--acc);font-size:12.5px;font-weight:600}
 div.mensajes.pasada{flex:none;max-height:320px;border-radius:12px;padding:8px;font-size:12.5px}
+.franja{display:flex;align-items:center;gap:8px;flex-shrink:0;padding:7px 10px;background:var(--warns);color:var(--warn);font-size:12px;font-weight:600}
+.franja span{flex:1}.franja button{border:0;border-radius:99px;background:var(--acc);color:#fff;font-size:12px;font-weight:700;padding:5px 12px}
+.franja button.x{display:grid;place-items:center;background:none;color:inherit;padding:4px}

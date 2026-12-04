@@ -30,3 +30,10 @@ ALTER TABLE tickets ADD COLUMN IF NOT EXISTS solucion TEXT;
 ALTER TABLE tickets ADD COLUMN IF NOT EXISTS cerrado BIGINT;
 ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS activo BOOLEAN NOT NULL DEFAULT TRUE;
 UPDATE tickets SET cerrado = actualizado WHERE cerrado IS NULL AND estado IN ('finalizado','cancelado');
+
+-- Versión 3: notificaciones push
+CREATE TABLE IF NOT EXISTS config(clave TEXT PRIMARY KEY, valor TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS suscripciones(
+  endpoint TEXT PRIMARY KEY, usuario_id INTEGER NOT NULL REFERENCES usuarios(id), token TEXT NOT NULL,
+  p256dh TEXT NOT NULL, auth TEXT NOT NULL, creado BIGINT NOT NULL);
+CREATE INDEX IF NOT EXISTS suscripciones_usuario ON suscripciones(usuario_id);

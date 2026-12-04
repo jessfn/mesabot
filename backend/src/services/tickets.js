@@ -6,7 +6,7 @@ const folio = (n) => `MS-${String(n).padStart(4, '0')}`;
 const texto = (v, max = 2000) => String(v ?? '').trim().slice(0, max);
 const idValido = (v) => typeof v === 'string' && /^[\w-]{8,64}$/.test(v);
 
-export function crearServicioTickets(db, avisar) {
+export function crearServicioTickets(db, avisar, notificar = () => {}) {
   const MENSAJES = `SELECT m.*, f.nombre AS archivo_nombre, f.tipo AS archivo_tipo, f.tam AS archivo_tam
     FROM mensajes m LEFT JOIN archivos f ON f.id = m.archivo_id`;
   const SELECT = `SELECT t.*, u.nombre AS usuario, u.correo, u.area, a.nombre AS asignado
@@ -14,6 +14,7 @@ export function crearServicioTickets(db, avisar) {
   const formato = (t) => ({ ...t, folio: folio(t.numero) });
   const todas = async (q, sql, params) => (await q.query(sql, params)).rows;
   const fila = async (q, id) => (await todas(q, `${SELECT} WHERE t.id = $1`, [id]))[0];
+  const notificarCambio = (t, titulo, cuerpo) => notificar(t.usuario_id, { titulo: `${folio(t.numero)} · ${titulo}`, cuerpo: texto(cuerpo, 140), ticketId: t.id });
 
   async function insertarMensaje(q, { id = randomUUID(), usuarioId, ticketId, autor, nombre = null, cuerpo, creado = Date.now(), archivoId = null }) {
     const r = await q.query(`INSERT INTO mensajes(id, usuario_id, ticket_id, autor, nombre, texto, creado, archivo_id)
@@ -108,6 +109,10 @@ export function crearServicioTickets(db, avisar) {
       await insertarMensaje(q, { usuarioId: t.usuario_id, ticketId: id, autor: 'sistema', cuerpo: aviso });
     });
     avisar(t.usuario_id);
+    if (usuario.id !== t.usuario_id) {
+      const detalle = def.a === 'por_confirmar' ? 'Tu ticket quedó resuelto. Confirma para cerrarlo.' : aviso.replace(`${folio(t.numero)} · `, '');
+      notificarCambio(t, ESTADOS[def.a].etiqueta, detalle);
+    }
   }
 
   async function responder(usuario, id, cuerpo) {
@@ -117,6 +122,7 @@ export function crearServicioTickets(db, avisar) {
     if (!limpio) throw new HttpError(400, 'Escribe un mensaje.');
     await insertarMensaje(db, { usuarioId: t.usuario_id, ticketId: id, autor: usuario.rol === 'tecnico' ? 'tecnico' : 'agente', nombre: usuario.nombre, cuerpo: limpio });
     avisar(t.usuario_id);
+    notificarCambio(t, usuario.nombre, limpio);
   }
 
   async function calificar(usuario, id, estrellas) {
@@ -162,6 +168,7 @@ export function crearServicioTickets(db, avisar) {
         autor: esDuenio ? 'usuario' : usuario.rol === 'tecnico' ? 'tecnico' : 'agente', nombre: esDuenio ? null : usuario.nombre });
     });
     avisar(t.usuario_id);
+    if (!esDuenio) notificarCambio(t, usuario.nombre, `Te envió un archivo: ${nombre}`);
   }
 
   async function archivo(usuario, id) {
@@ -180,6 +187,7 @@ export function crearServicioTickets(db, avisar) {
         await insertarMensaje(q, { usuarioId: t.usuario_id, ticketId: t.id, autor: 'sistema', cuerpo: `${folio(t.numero)} · Cerrado automáticamente a las 48 h` });
       });
       avisar(t.usuario_id);
+      notificarCambio(t, 'Finalizado', 'Se cerró automáticamente a las 48 horas.');
     }
   }
 

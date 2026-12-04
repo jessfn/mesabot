@@ -6,9 +6,10 @@ import { crearApp } from '../src/app.js';
 import { CLAVE_DEMO } from '../src/seed.js';
 
 let srv, base;
+const enviados = [];
 before(async () => {
   delete process.env.PGDATABASE; // las pruebas siempre usan la base en memoria
-  srv = await crearApp();
+  srv = await crearApp(undefined, { enviarPush: async (s, cuerpo) => { enviados.push({ endpoint: s.endpoint, ...JSON.parse(cuerpo) }); } });
   await new Promise((r) => srv.http.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${srv.http.address().port}/api`;
 });
@@ -80,3 +81,27 @@ test('permisos y validaciones', async () => {
   assert.equal((await pedir('/bot', admin, { arbol: { inicio: 'x', nodos: {} } })).status, 400);
   assert.equal((await pedir('/bot', admin, { arbol: ARBOL_INICIAL })).data.version, 2);
 });
+
+test('notificaciones: llegan al dueño del ticket y se apagan al cerrar sesión', async () => {
+  const [usuario, agente] = await Promise.all(['usuario', 'agente'].map(entrar));
+  const sub = { endpoint: 'https://fcm.googleapis.com/fcm/send/prueba', keys: { p256dh: 'B'.repeat(80), auth: 'a'.repeat(22) } };
+  assert.ok((await pedir('/push/clave', usuario)).data.clave.length > 60);
+  assert.equal((await pedir('/push/alta', usuario, { ...sub, endpoint: 'https://127.0.0.1/x' })).status, 400, 'solo servicios de avisos conocidos');
+  assert.equal((await pedir('/push/alta', agente, sub)).status, 403);
+  assert.equal((await pedir('/push/alta', usuario, sub)).status, 200);
+
+  const id = randomUUID();
+  await pedir('/mi/sync', usuario, { tickets: [{ id, categoria: 'Correo', estado: 'en_cola', creado: Date.now() }], mensajes: [] });
+  const llegar = () => new Promise((r) => setTimeout(r, 150));
+  await pedir(`/tickets/${id}/accion`, agente, { accion: 'tomar' });
+  await pedir(`/tickets/${id}/mensajes`, agente, { texto: 'Hola, ya lo reviso' });
+  await llegar();
+  assert.equal(enviados.length, 2);
+  assert.ok(enviados.some((e) => e.cuerpo === 'Hola, ya lo reviso' && e.ticketId === id));
+
+  await pedir('/auth/salir', usuario, {});
+  await pedir(`/tickets/${id}/mensajes`, agente, { texto: '¿Sigues ahí?' });
+  await llegar();
+  assert.equal(enviados.length, 2, 'sin sesión no se envía');
+});
+

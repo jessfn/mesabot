@@ -4,7 +4,7 @@ import { HttpError } from './errores.js';
 import { MAXIMO, revisarArchivo } from './services/archivos.js';
 import { LOGOS, generarPdf } from './services/pdf.js';
 
-export function crearRutas({ db, auth, tickets, admin, almacen, avisarBot }) {
+export function crearRutas({ db, auth, tickets, admin, almacen, avisarBot, push }) {
   const r = Router();
   const sesion = auth.requerir();
   const usuario = auth.requerir('usuario');
@@ -25,6 +25,11 @@ export function crearRutas({ db, auth, tickets, admin, almacen, avisarBot }) {
     await tickets.calificar(req.usuario, req.params.id, req.body?.estrellas);
     res.json({ ok: true });
   });
+
+  // Notificaciones con la app cerrada
+  r.get('/push/clave', usuario, async (_req, res) => res.json({ clave: await push.publica() }));
+  r.post('/push/alta', usuario, async (req, res) => { await push.alta(req.usuario.id, req.token, req.body); res.json({ ok: true }); });
+  r.post('/push/baja', usuario, async (req, res) => { await push.baja(req.usuario.id, req.body?.endpoint); res.json({ ok: true }); });
 
   // Compartidas y panel
   r.post('/tickets/:id/accion', sesion, async (req, res) => {

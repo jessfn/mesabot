@@ -76,6 +76,7 @@ La contraseña de la base se pide al instalar y queda en `backend/.env` (fuera d
 
 ## Funciones
 
+- Notificaciones push con la app cerrada (mensajes, archivos y cambios de estatus). Requiere HTTPS y que el usuario las active; en iPhone, además, instalar la app en la pantalla de inicio.
 - Chat en tiempo real con indicador de "escribiendo" en ambos lados, imágenes y archivos (máximo 8 MB).
 - Al resolver se documenta el trabajo realizado; el ticket finalizado genera un reporte PDF.
 - App: "Mis tickets" (en curso y resueltos) con descarga del PDF.
@@ -87,7 +88,6 @@ Los archivos adjuntos se guardan en `backend/data/archivos`.
 
 ## Pendiente
 
-- Notificaciones push con la app cerrada.
 - Editor visual del bot (hoy se edita como JSON).
 - Conexión con las cuentas de la empresa.
 - Respaldos de la base de datos y de `backend/data/archivos`.

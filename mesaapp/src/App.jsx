@@ -1,13 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Bell, Bot, Download, LogOut, MessageCircle, Ticket, User, WifiOff } from 'lucide-react';
+import { Bot, Download, LogOut, MessageCircle, Ticket, User, WifiOff } from 'lucide-react';
 import Chat from './components/Chat.jsx';
 import MisTickets from './components/MisTickets.jsx';
 import Login from './components/Login.jsx';
 import Popup from './components/Popup.jsx';
+import Avisos from './components/Avisos.jsx';
+import { desuscribir, suscribir } from './lib/push.js';
 import { api } from './lib/api.js';
 import { borrarDatos, db } from './lib/db.js';
 import { useConexion } from './lib/sync.js';
+import { estaAbierto } from '@mesabot/shared';
 
 export default function App() {
   const sesion = useLiveQuery(async () => (await db.meta.get('sesion'))?.valor ?? null);
@@ -30,25 +33,31 @@ function Principal({ sesion }) {
   const [elegido, setElegido] = useState(null);
   const [saliendo, setSaliendo] = useState(false);
   const instalar = useInstalacion();
-  const cerrarSesion = () => db.meta.delete('sesion');
+  const cerrarSesion = () => { desuscribir().catch(() => {}); return db.meta.delete('sesion'); };
   const { enLinea, escribiendo } = useConexion(sesion.token, cerrarSesion);
   const tickets = useLiveQuery(() => db.tickets.orderBy('creado').toArray(), [], []);
   const mensajes = useLiveQuery(() => db.mensajes.orderBy('creado').toArray(), [], []);
   const pendientes = mensajes.filter((m) => m.pendiente).length;
+  useEffect(() => { if (enLinea) suscribir().catch(() => {}); }, [enLinea]);
 
-  // Notificación del sistema cuando llega respuesta y la app está en segundo plano.
-  const ultimo = mensajes.filter((m) => ['agente', 'tecnico', 'sistema'].includes(m.autor) && !m.pendiente).at(-1);
-  const visto = useRef(null);
+  // Ticket que pidió abrir una notificación: con la app cerrada llega en la dirección, abierta llega como mensaje.
+  const [pedido, setPedido] = useState(() => new URLSearchParams(location.search).get('ticket'));
   useEffect(() => {
-    if (!ultimo) return;
-    if (visto.current && ultimo.creado > visto.current && document.hidden && globalThis.Notification?.permission === 'granted') {
-      navigator.serviceWorker?.ready.then((r) => r.showNotification(ultimo.nombre || 'MesaBot', { body: ultimo.texto, icon: '/icono.svg' }));
-    }
-    visto.current = Math.max(visto.current || 0, ultimo.creado);
-  }, [ultimo?.id]);
-  const [permiso, setPermiso] = useState(globalThis.Notification?.permission);
+    const recibir = (e) => e.data?.ticketId && setPedido(e.data.ticketId);
+    navigator.serviceWorker?.addEventListener('message', recibir);
+    return () => navigator.serviceWorker?.removeEventListener('message', recibir);
+  }, []);
+  useEffect(() => {
+    const t = tickets.find((x) => x.id === pedido);
+    if (!t) return;
+    setElegido(t.id);
+    setVista(estaAbierto(t.estado) ? 'chat' : 'historial');
+    setPedido(null);
+    history.replaceState(null, '', '/');
+  }, [pedido, tickets]);
 
   async function salir() {
+    await desuscribir().catch(() => {});
     await api('/auth/salir', {}).catch(() => {});
     await borrarDatos();
     await cerrarSesion();
@@ -65,6 +74,7 @@ function Principal({ sesion }) {
       </header>
       {!enLinea && <div className="sinred"><WifiOff size={14} />Sin internet · el asistente sigue respondiendo</div>}
 
+      {vista === 'chat' && <Avisos compacto enLinea={enLinea} />}
       {vista === 'chat' && <Chat tickets={tickets} mensajes={mensajes} enLinea={enLinea} elegido={elegido} setElegido={setElegido} escribiendo={escribiendo} verHistorial={() => setVista('historial')} />}
 
       {(vista === 'tickets' || vista === 'historial') && <MisTickets key={vista} inicial={vista === 'historial' ? 'historial' : 'curso'} tickets={tickets} mensajes={mensajes} abrir={(id) => { setElegido(id); setVista('chat'); }} />}
@@ -73,7 +83,7 @@ function Principal({ sesion }) {
         <div className="lista">
           <h2>{sesion.usuario.nombre}</h2>
           <p className="mut">{sesion.usuario.correo}<br />{sesion.usuario.area}</p>
-          {permiso === 'default' && <button className="btn" onClick={() => Notification.requestPermission().then(setPermiso)}><Bell size={18} />Activar notificaciones</button>}
+          <Avisos enLinea={enLinea} />
           <button className="btn peligro" onClick={() => setSaliendo(true)}><LogOut size={18} />Cerrar sesión</button>
         </div>
       )}
