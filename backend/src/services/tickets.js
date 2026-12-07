@@ -1,12 +1,15 @@
 import { randomUUID } from 'node:crypto';
-import { ACCIONES, ESTADOS, PRIORIDADES, estaAbierto } from '@mesabot/shared';
+import { ACCIONES, EN_ATENCION, ESTADOS, NIVELES, NIVEL_DE, PRIORIDADES, estaAbierto, impedimento, puedeAtender } from '@mesabot/shared';
 import { HttpError } from '../errores.js';
 
 const folio = (n) => `MS-${String(n).padStart(4, '0')}`;
 const texto = (v, max = 2000) => String(v ?? '').trim().slice(0, max);
 const idValido = (v) => typeof v === 'string' && /^[\w-]{8,64}$/.test(v);
+// Cada nivel ve lo que ha llegado hasta él; la mesa de ayuda y el administrador ven todo.
+const filtroNivel = (rol, alias = '') => (NIVEL_DE[rol] > 1 ? `WHERE ${alias}nivel_max >= ${NIVEL_DE[rol]}` : '');
+const soloConsulta = (t) => new HttpError(403, `El caso está en ${NIVELES[t.nivel]}: puedes consultarlo, pero no responder.`);
 
-export function crearServicioTickets(db, avisar, notificar = () => {}) {
+export function crearServicioTickets(db, avisar, notificar, reparto) {
   const MENSAJES = `SELECT m.*, f.nombre AS archivo_nombre, f.tipo AS archivo_tipo, f.tam AS archivo_tam
     FROM mensajes m LEFT JOIN archivos f ON f.id = m.archivo_id`;
   const SELECT = `SELECT t.*, u.nombre AS usuario, u.correo, u.area, a.nombre AS asignado
@@ -73,13 +76,14 @@ export function crearServicioTickets(db, avisar, notificar = () => {}) {
         }
       }
     });
+    await reparto.repartir();
     avisar(usuario.id);
   }
 
   async function visible(usuario, id) {
     const t = await fila(db, id);
     if (!t || (usuario.rol === 'usuario' && t.usuario_id !== usuario.id)) throw new HttpError(404, 'Ticket no encontrado.');
-    if (usuario.rol === 'tecnico' && !t.visita) throw new HttpError(404, 'Ticket no encontrado.');
+    if (t.nivel_max < (NIVEL_DE[usuario.rol] ?? 0)) throw new HttpError(404, 'Ticket no encontrado.');
     return t;
   }
 
@@ -87,8 +91,11 @@ export function crearServicioTickets(db, avisar, notificar = () => {}) {
     const def = Object.hasOwn(ACCIONES, nombreAccion) ? ACCIONES[nombreAccion] : null;
     if (!def) throw new HttpError(400, 'Acción desconocida.');
     const t = await visible(usuario, id);
-    if (!def.roles.includes(usuario.rol)) throw new HttpError(403, 'No tienes permiso para esta acción.');
-    if (!def.de.includes(t.estado)) throw new HttpError(409, `El ticket ya está en "${ESTADOS[t.estado].etiqueta}".`);
+    const falla = impedimento(def, t, usuario.rol);
+    if (falla === 'rol') throw def.roles.includes(usuario.rol) ? soloConsulta(t) : new HttpError(403, 'No tienes permiso para esta acción.');
+    if (falla) throw new HttpError(409, `El ticket ya está en "${ESTADOS[t.estado].etiqueta}" (${NIVELES[t.nivel]}).`);
+    if (def.salto) return mover(usuario, t, def, datos);
+    if (nombreAccion === 'decidir') return decidir(usuario, t, datos);
     const extra = {};
     let aviso = `${folio(t.numero)} · ${ESTADOS[def.a].etiqueta}`;
     if (nombreAccion === 'tomar') extra.asignado_id = usuario.id;
@@ -109,10 +116,64 @@ export function crearServicioTickets(db, avisar, notificar = () => {}) {
       await insertarMensaje(q, { usuarioId: t.usuario_id, ticketId: id, autor: 'sistema', cuerpo: aviso });
     });
     avisar(t.usuario_id);
+    await reparto.repartir(); // un caso resuelto o cerrado libera lugar
     if (usuario.id !== t.usuario_id) {
       const detalle = def.a === 'por_confirmar' ? 'Tu ticket quedó resuelto. Confirma para cerrarlo.' : aviso.replace(`${folio(t.numero)} · `, '');
       notificarCambio(t, ESTADOS[def.a].etiqueta, detalle);
     }
+  }
+
+  // Solo se puede asignar a alguien del nivel indicado que esté en el panel y disponible.
+  async function persona(id, nivel) {
+    const u = (await reparto.equipo()).find((x) => x.id === id);
+    if (!u || u.nivel !== nivel) throw new HttpError(400, `Elige a alguien de ${NIVELES[nivel]}.`);
+    if (!reparto.libre(u)) throw new HttpError(409, `${u.nombre} no está disponible.`);
+    return u;
+  }
+
+  async function asignar(usuario, id, a) {
+    const t = await visible(usuario, id);
+    if (!puedeAtender(usuario.rol, t.nivel)) throw soloConsulta(t);
+    if (!EN_ATENCION.includes(t.estado)) throw new HttpError(409, 'Este ticket ya no se puede reasignar.');
+    const u = await persona(a, t.nivel);
+    if (u.id === t.asignado_id) return;
+    await db.tx(async (q) => {
+      await q.query('UPDATE tickets SET asignado_id = $1 WHERE id = $2', [u.id, id]);
+      if (t.estado !== 'en_cola') await insertarMensaje(q, { usuarioId: t.usuario_id, ticketId: id, autor: 'sistema', cuerpo: `${folio(t.numero)} · Ahora te atiende ${u.nombre}` });
+    });
+    await reparto.repartir();
+    avisar(t.usuario_id);
+  }
+
+  // Escalar o devolver: el caso entra a la cola del otro nivel con el mismo chat.
+  async function mover(usuario, t, def, datos) {
+    const motivo = texto(datos.motivo, 1000);
+    const intentado = def.salto > 0 ? texto(datos.intentado, 1000) : null;
+    if (motivo.length < 10) throw new HttpError(400, 'Explica el motivo (mínimo 10 caracteres).');
+    if (def.salto > 0 && intentado.length < 10) throw new HttpError(400, 'Describe lo que ya se intentó (mínimo 10 caracteres).');
+    const nivel = t.nivel + def.salto;
+    const aviso = `Tu caso ${def.salto > 0 ? 'pasó' : 'regresó'} a ${NIVELES[nivel]}`;
+    const elegido = datos.a ? await persona(Number(datos.a), nivel) : null; // sin elegir, se reparte solo
+    await db.tx(async (q) => {
+      await cambiarEstado(q, t.id, t.estado, 'en_cola', usuario.id, { nivel, nivel_max: Math.max(nivel, t.nivel_max), asignado_id: elegido?.id ?? null });
+      await q.query('INSERT INTO escalamientos(ticket_id, de, a, motivo, intentado, actor_id, creado) VALUES ($1, $2, $3, $4, $5, $6, $7)',
+        [t.id, t.nivel, nivel, motivo, intentado, usuario.id, Date.now()]);
+      await insertarMensaje(q, { usuarioId: t.usuario_id, ticketId: t.id, autor: 'sistema', cuerpo: `${folio(t.numero)} · ${aviso}` });
+    });
+    await reparto.repartir();
+    avisar(t.usuario_id);
+    notificarCambio(t, NIVELES[nivel], aviso);
+  }
+
+  async function decidir(usuario, t, datos) {
+    const decision = texto(datos.decision, 1000);
+    if (decision.length < 10) throw new HttpError(400, 'Escribe la decisión (mínimo 10 caracteres).');
+    await db.tx(async (q) => {
+      await q.query('UPDATE tickets SET decision = $1, actualizado = $2 WHERE id = $3', [decision, Date.now(), t.id]);
+      await insertarMensaje(q, { usuarioId: t.usuario_id, ticketId: t.id, autor: 'sistema', cuerpo: `${folio(t.numero)} · Decisión de Subdirección: ${decision}` });
+    });
+    avisar(t.usuario_id);
+    notificarCambio(t, 'Decisión de Subdirección', decision);
   }
 
   async function responder(usuario, id, cuerpo) {
@@ -120,7 +181,12 @@ export function crearServicioTickets(db, avisar, notificar = () => {}) {
     if (!estaAbierto(t.estado)) throw new HttpError(409, 'El ticket ya está cerrado.');
     const limpio = texto(cuerpo);
     if (!limpio) throw new HttpError(400, 'Escribe un mensaje.');
-    await insertarMensaje(db, { usuarioId: t.usuario_id, ticketId: id, autor: usuario.rol === 'tecnico' ? 'tecnico' : 'agente', nombre: usuario.nombre, cuerpo: limpio });
+    if (!puedeAtender(usuario.rol, t.nivel)) throw soloConsulta(t);
+    await db.tx(async (q) => {
+      // Contestar un caso en cola es tomarlo: así no se queda sin responsable.
+      if (t.estado === 'en_cola') await cambiarEstado(q, id, 'en_cola', 'en_revision', usuario.id, { asignado_id: usuario.id });
+      await insertarMensaje(q, { usuarioId: t.usuario_id, ticketId: id, autor: usuario.rol === 'tecnico' ? 'tecnico' : 'agente', nombre: usuario.nombre, cuerpo: limpio });
+    });
     avisar(t.usuario_id);
     notificarCambio(t, usuario.nombre, limpio); // incluye la primera respuesta, la que termina la espera
   }
@@ -139,7 +205,7 @@ export function crearServicioTickets(db, avisar, notificar = () => {}) {
     for (const uid of new Set(r.rows.map((x) => x.usuario_id))) avisar(uid);
   }
   const recibirUsuario = (uid) => entregar("autor IN ('agente','tecnico') AND usuario_id = $2", [uid]);
-  const recibirMesa = (usuario) => entregar(`autor = 'usuario' AND ticket_id IN (SELECT id FROM tickets${usuario.rol === 'tecnico' ? ' WHERE visita IS NOT NULL' : ''})`);
+  const recibirMesa = (usuario) => entregar(`autor = 'usuario' AND ticket_id IN (SELECT id FROM tickets ${filtroNivel(usuario.rol)})`);
 
   const deUsuario = async (uid) => ({
     tickets: (await todas(db, `${SELECT} WHERE t.usuario_id = $1 ORDER BY t.numero`, [uid])).map(formato),
@@ -147,14 +213,16 @@ export function crearServicioTickets(db, avisar, notificar = () => {}) {
   });
 
   const listar = async (usuario) => (await todas(db,
-    `${SELECT} ${usuario.rol === 'tecnico' ? 'WHERE t.visita IS NOT NULL' : ''} ORDER BY t.actualizado DESC`)).map(formato);
+    `${SELECT} ${filtroNivel(usuario.rol, 't.')} ORDER BY t.actualizado DESC`)).map(formato);
 
   const expediente = async (t) => ({
     ticket: formato(t),
     mensajes: await todas(db, `${MENSAJES} WHERE m.ticket_id = $1 ORDER BY m.creado`, [t.id]),
     archivos: await todas(db, 'SELECT * FROM archivos WHERE ticket_id = $1 ORDER BY creado', [t.id]),
     historial: await todas(db, `SELECT h.estado, h.creado, u.nombre AS actor, u.rol FROM historial h
-      JOIN usuarios u ON u.id = h.actor_id WHERE h.ticket_id = $1 ORDER BY h.id`, [t.id])
+      JOIN usuarios u ON u.id = h.actor_id WHERE h.ticket_id = $1 ORDER BY h.id`, [t.id]),
+    escalamientos: await todas(db, `SELECT e.de, e.a, e.motivo, e.intentado, e.creado, u.nombre AS actor FROM escalamientos e
+      JOIN usuarios u ON u.id = e.actor_id WHERE e.ticket_id = $1 ORDER BY e.id`, [t.id])
   });
   const detalle = async (usuario, id) => expediente(await visible(usuario, id));
 
@@ -168,6 +236,7 @@ export function crearServicioTickets(db, avisar, notificar = () => {}) {
       return;
     }
     if (!estaAbierto(t.estado)) throw new HttpError(409, 'El ticket ya está cerrado.');
+    if (usuario.rol !== 'usuario' && !puedeAtender(usuario.rol, t.nivel)) throw soloConsulta(t);
     await almacen.guardar(id, datos);
     const esDuenio = usuario.rol === 'usuario';
     await db.tx(async (q) => {
@@ -203,6 +272,8 @@ export function crearServicioTickets(db, avisar, notificar = () => {}) {
   async function leer(usuario, id, ids) {
     if (!Array.isArray(ids) || !ids.length || ids.length > 500 || !ids.every(idValido)) throw new HttpError(400, 'Envío no válido.');
     const t = await visible(usuario, id);
+    // Quien solo consulta no marca como leído: el usuario creería que ya lo atienden.
+    if (usuario.rol !== 'usuario' && !puedeAtender(usuario.rol, t.nivel)) return;
     const autores = usuario.rol === 'usuario' ? "('agente','tecnico')" : "('usuario')";
     const marcas = ids.map((_, i) => `$${i + 3}`).join(', ');
     const r = await db.query(`UPDATE mensajes SET leido = $1, entregado = COALESCE(entregado, $1) WHERE ticket_id = $2 AND leido IS NULL AND autor IN ${autores} AND id IN (${marcas}) RETURNING id`,
@@ -213,5 +284,5 @@ export function crearServicioTickets(db, avisar, notificar = () => {}) {
   // Quién puede recibir el "escribiendo…" de este ticket.
   const destino = async (usuario, id) => (await visible(usuario, id)).usuario_id;
 
-  return { sincronizar, accion, responder, calificar, deUsuario, listar, detalle, adjuntar, archivo, cerrarVencidos, destino, leer, recibirUsuario, recibirMesa };
+  return { sincronizar, asignar, accion, responder, calificar, deUsuario, listar, detalle, adjuntar, archivo, cerrarVencidos, destino, leer, recibirUsuario, recibirMesa };
 }

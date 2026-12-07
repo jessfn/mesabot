@@ -4,11 +4,11 @@ import { HttpError } from './errores.js';
 import { MAXIMO, revisarArchivo } from './services/archivos.js';
 import { LOGOS, generarPdf } from './services/pdf.js';
 
-export function crearRutas({ db, auth, tickets, admin, almacen, avisarBot, push }) {
+export function crearRutas({ db, auth, tickets, admin, almacen, avisarBot, push, reparto, avisarEquipo }) {
   const r = Router();
   const sesion = auth.requerir();
   const usuario = auth.requerir('usuario');
-  const staff = auth.requerir('agente', 'tecnico', 'admin');
+  const staff = auth.requerir('agente', 'tecnico', 'subdirector', 'admin');
 
   r.get('/salud', (_req, res) => res.json({ ok: true }));
 
@@ -42,6 +42,19 @@ export function crearRutas({ db, auth, tickets, admin, almacen, avisarBot, push 
   r.get('/tickets/:id', staff, async (req, res) => res.json(await tickets.detalle(req.usuario, req.params.id)));
   r.post('/tickets/:id/mensajes', staff, async (req, res) => {
     await tickets.responder(req.usuario, req.params.id, req.body?.texto);
+    res.json({ ok: true });
+  });
+
+  // Equipo y reparto
+  r.get('/equipo', staff, async (_req, res) => res.json((await reparto.equipo()).map(({ ultima, ...u }) => u)));
+  r.post('/equipo/disponible', staff, async (req, res) => {
+    await db.query('UPDATE usuarios SET disponible = $1 WHERE id = $2', [req.body?.disponible === true, req.usuario.id]);
+    await reparto.repartir();
+    avisarEquipo();
+    res.json({ ok: true });
+  });
+  r.post('/tickets/:id/asignar', staff, async (req, res) => {
+    await tickets.asignar(req.usuario, req.params.id, Number(req.body?.a) || 0);
     res.json({ ok: true });
   });
 

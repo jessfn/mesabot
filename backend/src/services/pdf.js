@@ -1,5 +1,5 @@
 import PDFDocument from 'pdfkit';
-import { ESTADOS } from '@mesabot/shared';
+import { ESTADOS, NIVELES } from '@mesabot/shared';
 
 const GUINDA = '#611232', ORO = '#a57f2c', VERDE = '#1e5b4f', GRIS = '#6b6265', LINEA = '#e0d8cc', FONDO = '#f8f4ee', NEGRO = '#1f1a1c';
 export const LOGOS = { gobierno: 'Gobierno de México', agricultura: 'Agricultura', dgtic: 'DGTIC' };
@@ -14,7 +14,7 @@ const duracion = (ms) => {
 // Las fuentes base del PDF no tienen emojis ni alfabetos fuera de Latin-1.
 const limpio = (t) => String(t ?? '').replace(/[  ]/g, ' ').replace(/[^\n\x20-\x7e¡-ÿ–—‘’“”•…]/g, '');
 
-export function generarPdf({ ticket: t, mensajes, historial, archivos }, { logos = {}, imagenes = [] } = {}) {
+export function generarPdf({ ticket: t, mensajes, historial, archivos, escalamientos = [] }, { logos = {}, imagenes = [] } = {}) {
   const doc = new PDFDocument({ size: 'LETTER', margins: { top: 108, bottom: 64, left: 48, right: 48 }, bufferPages: true,
     info: { Title: `Reporte de atención ${t.folio}`, Author: 'MesaBot' } });
   const partes = [];
@@ -70,12 +70,28 @@ export function generarPdf({ ticket: t, mensajes, historial, archivos }, { logos
     ['Prioridad', t.prioridad],
     ['Fecha y hora del reporte', fecha(t.creado)], ['Primera atención', fecha(primera)],
     ['Fecha y hora de cierre', fecha(t.cerrado)], ['Tiempo total', duracion(t.cerrado - t.creado)],
-    ['Visita en sitio', t.visita ? fecha(t.visita) : 'No requerida'], ['Calificación', t.calificacion ? `${t.calificacion} de 5` : 'Sin calificar']
+    ['Visita en sitio', t.visita ? fecha(t.visita) : 'No requerida'], ['Calificación', t.calificacion ? `${t.calificacion} de 5` : 'Sin calificar'],
+    ['Nivel que cerró', t.resuelto_por_bot ? 'Asistente virtual' : NIVELES[t.nivel]]
   ]);
   seccion('Diagnóstico');
   parrafo(t.diagnostico || (t.resuelto_por_bot ? 'Diagnóstico guiado por el asistente virtual (ver conversación).' : 'Sin diagnóstico capturado.'));
   seccion('Trabajo realizado');
   parrafo(t.solucion || (t.resuelto_por_bot ? 'La persona usuaria confirmó que los pasos sugeridos resolvieron el problema.' : 'Sin descripción capturada.'));
+
+  if (escalamientos.length) {
+    seccion('Niveles de atención');
+    for (const e of escalamientos) {
+      espacio(48);
+      doc.font('Helvetica-Bold').fontSize(9).fillColor(GUINDA).text(limpio(`${NIVELES[e.de]} a ${NIVELES[e.a]}  ·  ${fecha(e.creado)}  ·  ${e.actor}`), x, doc.y, { width: ancho });
+      parrafo(`Motivo: ${e.motivo}`);
+      if (e.intentado) parrafo(`Se intentó: ${e.intentado}`);
+      doc.y += 6;
+    }
+  }
+  if (t.decision) {
+    seccion('Decisión de Subdirección');
+    parrafo(t.decision);
+  }
 
   seccion('Línea de tiempo');
   for (const h of historial) {

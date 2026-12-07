@@ -3,8 +3,9 @@ import { Flag, Search, Send, Wrench } from 'lucide-react';
 // Posición del estatus en el recorrido; 4 significa todo terminado y -1 cancelado.
 const ACTUAL = { diagnostico: 0, pendiente_envio: 0, en_cola: 0, en_revision: 1, esperando_usuario: 1, visita_programada: 2, en_reparacion: 2, por_confirmar: 3, finalizado: 4, cancelado: -1 };
 
-export default function Avance({ estado }) {
-  const actual = ACTUAL[estado];
+export default function Avance({ estado, nivel }) {
+  // Un caso escalado vuelve a la cola de otro equipo, pero para la persona no retrocede.
+  const actual = estado === 'en_cola' && nivel > 1 ? 1 : ACTUAL[estado];
   const enviado = estado !== 'diagnostico' && estado !== 'pendiente_envio';
   const pasos = [[enviado ? 'Enviado' : 'Solicitud', Send], ['Revisión', Search], ['Atención', Wrench], ['Listo', Flag]];
   return (

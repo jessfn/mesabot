@@ -7,6 +7,7 @@ export const USUARIOS_DEMO = [
   ['Usuario Demo', 'usuario@demo.local', 'usuario', 'Contabilidad'],
   ['Agente Demo', 'agente@demo.local', 'agente', 'Mesa de servicio'],
   ['Técnico Demo', 'tecnico@demo.local', 'tecnico', 'Soporte en sitio'],
+  ['Subdirector Demo', 'subdirector@demo.local', 'subdirector', 'Subdirección'],
   ['Admin Demo', 'admin@demo.local', 'admin', 'Sistemas']
 ];
 

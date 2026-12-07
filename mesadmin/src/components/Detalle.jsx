@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { FileDown, FileText, Paperclip, SendHorizontal, X } from 'lucide-react';
-import { ESTADOS, accionesPara, estaAbierto, porMarcar } from '@mesabot/shared';
+import { EN_ATENCION, ESTADOS, NIVELES, accionesPara, estaAbierto, porMarcar, puedeAtender } from '@mesabot/shared';
 import { api, bajarBlob, guardarComo, subir } from '../lib/api.js';
 import { fecha } from '../lib/formato.js';
 import Palomitas from './Palomitas.jsx';
+import { opcion, sePuedeAsignar } from '../lib/equipo.js';
 
 function Adjunto({ m, onError }) {
   const [url, setUrl] = useState(null);
@@ -24,11 +25,12 @@ function Adjunto({ m, onError }) {
 
 const RAPIDAS = ['Hola, ya estoy revisando tu caso.', '¿Me compartes una foto del error, por favor?', '¿Puedes reiniciar el equipo y decirme si continúa?'];
 
-export default function Detalle({ id, rol, revision, alCerrar, escribiendo, avisarEscribiendo }) {
+export default function Detalle({ id, equipo, rol, revision, alCerrar, escribiendo, avisarEscribiendo }) {
   const [d, setD] = useState(null);
   const [texto, setTexto] = useState('');
   const [visita, setVisita] = useState('');
-  const [resolviendo, setResolviendo] = useState(false);
+  const [formulario, setFormulario] = useState(null);
+  const [nota, setNota] = useState({ motivo: '', intentado: '', decision: '', a: '' });
   const [cierre, setCierre] = useState({ diagnostico: '', solucion: '' });
   const [error, setError] = useState('');
   const fin = useRef(null);
@@ -44,7 +46,7 @@ export default function Detalle({ id, rol, revision, alCerrar, escribiendo, avis
     return () => document.removeEventListener('visibilitychange', cambiar);
   }, []);
   useEffect(() => {
-    if (!d || !aLaVista || d.ticket.id !== id) return;
+    if (!d || !aLaVista || d.ticket.id !== id || !puedeAtender(rol, d.ticket.nivel)) return;
     for (const [ticket, ids] of porMarcar(d.mensajes, ['usuario'])) api(`/tickets/${ticket}/leido`, { ids: ids.slice(0, 500) }).catch(() => {});
   }, [d, aLaVista]);
   useEffect(() => { fin.current?.scrollIntoView({ block: 'nearest' }); }, [d?.mensajes.length, !!teclea]);
@@ -68,11 +70,25 @@ export default function Detalle({ id, rol, revision, alCerrar, escribiendo, avis
   }
   async function resolver(e) {
     e.preventDefault();
-    if (await hacer('accion', { accion: 'resolver', ...cierre })) setResolviendo(false);
+    if (await hacer('accion', { accion: 'resolver', ...cierre })) setFormulario(null);
   }
 
+  async function anotar(e) {
+    e.preventDefault();
+    if (await hacer('accion', { accion: formulario, ...nota })) {
+      setFormulario(null);
+      setNota({ motivo: '', intentado: '', decision: '', a: '' });
+    }
+  }
+  const area = (campo, etiqueta) => (
+    <textarea aria-label={etiqueta} placeholder={etiqueta} rows={3} required minLength={10} maxLength={1000} value={nota[campo]} onChange={(e) => setNota({ ...nota, [campo]: e.target.value })} />
+  );
+
   const t = d?.ticket;
-  const acciones = t ? accionesPara(t.estado, rol) : [];
+  const acciones = t ? accionesPara(t, rol) : [];
+  const atiendo = !!t && puedeAtender(rol, t.nivel);
+  const delNivel = (n) => equipo.filter((u) => u.nivel === n);
+  const opciones = (n) => delNivel(n).map((u) => <option key={u.id} value={u.id} disabled={!sePuedeAsignar(u)}>{opcion(u)}</option>);
   return (
     <div className="velo" onClick={alCerrar}>
       <div className="detalle" role="dialog" aria-modal="true" aria-label="Detalle del ticket" onClick={(e) => e.stopPropagation()}>
@@ -99,7 +115,8 @@ export default function Detalle({ id, rol, revision, alCerrar, escribiendo, avis
                 {teclea && <div className="msg escribe" aria-label={`${teclea.nombre} está escribiendo`}><i /><i /><i /></div>}
                 <div ref={fin} />
               </div>
-              {estaAbierto(t.estado) && <>
+              {estaAbierto(t.estado) && !atiendo && <div className="consulta">El caso está en {NIVELES[t.nivel]}. Puedes consultarlo, pero no responder.</div>}
+              {estaAbierto(t.estado) && atiendo && <>
                 {teclea && <small className="mut">{teclea.nombre} está escribiendo…</small>}
                 <div className="rapidas">{RAPIDAS.map((r) => <button key={r} onClick={() => setTexto(r)}>{r}</button>)}</div>
                 <form onSubmit={responder}>
@@ -112,11 +129,13 @@ export default function Detalle({ id, rol, revision, alCerrar, escribiendo, avis
             <aside>
               <span className={`pill ${ESTADOS[t.estado].tono}`}>{ESTADOS[t.estado].etiqueta}</span>
               <dl>
+                <dt>Nivel</dt><dd>{t.nivel} · {NIVELES[t.nivel]}</dd>
                 <dt>Prioridad</dt><dd>{t.prioridad}</dd>
                 <dt>Atiende</dt><dd>{t.resuelto_por_bot ? 'Asistente virtual' : t.asignado ?? 'Sin asignar'}</dd>
                 <dt>Reportado</dt><dd>{fecha(t.creado)}</dd>
                 {t.visita && <><dt>Visita</dt><dd>{fecha(t.visita)}</dd></>}
                 {t.cerrado && <><dt>Cerrado</dt><dd>{fecha(t.cerrado)}</dd></>}
+                {t.decision && <><dt>Decisión de Subdirección</dt><dd>{t.decision}</dd></>}
                 {t.solucion && <><dt>Trabajo realizado</dt><dd>{t.solucion}</dd></>}
                 {t.calificacion && <><dt>Calificación</dt><dd>{t.calificacion} / 5</dd></>}
               </dl>
@@ -128,15 +147,46 @@ export default function Detalle({ id, rol, revision, alCerrar, escribiendo, avis
                     <button className="btn" disabled={!visita} onClick={() => hacer('accion', { accion: a.id, visita: new Date(visita).toISOString() })}>{a.texto}</button>
                   </div>
                 );
-                if (a.id === 'resolver') return resolviendo ? (
+                if (a.salto || a.id === 'decidir') {
+                  const titulo = a.salto ? `${a.texto} a ${NIVELES[t.nivel + a.salto]}` : a.texto;
+                  return formulario === a.id ? (
+                    <form key={a.id} className="grupo paso" onSubmit={anotar}>
+                      <b>{titulo}</b>
+                      {a.salto ? area('motivo', a.salto > 0 ? '¿Por qué se escala?' : '¿Por qué se devuelve?') : area('decision', 'Decisión (el usuario la verá)')}
+                      {a.salto > 0 && area('intentado', '¿Qué ya se intentó?')}
+                      {a.salto && (
+                        <select aria-label="Asignar a" value={nota.a} onChange={(e) => setNota({ ...nota, a: e.target.value })}>
+                          <option value="">Asignar automáticamente (recomendado)</option>
+                          {opciones(t.nivel + a.salto)}
+                        </select>
+                      )}
+                      {a.salto && <small className="mut">Queda registrado en el reporte PDF.</small>}
+                      <button className="btn p">Confirmar</button>
+                      <button type="button" className="btn" onClick={() => setFormulario(null)}>Cancelar</button>
+                    </form>
+                  ) : <button key={a.id} className={`btn ${a.salto > 0 ? 'escalar' : ''}`} onClick={() => { setFormulario(a.id); setNota((n) => ({ ...n, a: '' })); }}>{titulo}</button>;
+                }
+                if (a.id === 'resolver') return formulario === 'resolver' ? (
                   <form key={a.id} className="grupo" onSubmit={resolver}>
                     <textarea id="diagnostico" aria-label="Diagnóstico" placeholder="Diagnóstico: ¿qué fallaba?" rows={2} value={cierre.diagnostico} onChange={(e) => setCierre({ ...cierre, diagnostico: e.target.value })} />
                     <textarea id="solucion" aria-label="Trabajo realizado" placeholder="Trabajo realizado (aparece en el PDF)" rows={4} required minLength={10} value={cierre.solucion} onChange={(e) => setCierre({ ...cierre, solucion: e.target.value })} />
                     <button className="btn p">Guardar y resolver</button>
                   </form>
-                ) : <button key={a.id} className="btn p" onClick={() => setResolviendo(true)}>{a.texto}</button>;
+                ) : <button key={a.id} className="btn p" onClick={() => setFormulario('resolver')}>{a.texto}</button>;
                 return <button key={a.id} className={`btn ${a.id === 'cancelar' ? 'peligro' : 'p'}`} onClick={() => hacer('accion', { accion: a.id })}>{a.texto}</button>;
               })}
+              {atiendo && EN_ATENCION.includes(t.estado) && (
+                <select aria-label="Reasignar a un compañero" value="" onChange={(e) => hacer('asignar', { a: Number(e.target.value) })}>
+                  <option value="" disabled>Reasignar a un compañero…</option>
+                  {opciones(t.nivel)}
+                </select>
+              )}
+              {d.escalamientos.length > 0 && <>
+                <h4>Niveles</h4>
+                <ol>{d.escalamientos.map((e, i) => (
+                  <li key={i}><b>N{e.de} → N{e.a}</b> {e.motivo}{e.intentado && <><br />Se intentó: {e.intentado}</>}<br /><small className="mut">{e.actor} · {fecha(e.creado)}</small></li>
+                ))}</ol>
+              </>}
               <h4>Historial</h4>
               <ol>{d.historial.map((h, i) => <li key={i}>{ESTADOS[h.estado].etiqueta}<br /><small className="mut">{h.actor} · {fecha(h.creado)}</small></li>)}</ol>
             </aside>

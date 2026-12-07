@@ -3,7 +3,7 @@ import { Bot, CheckCircle2, LifeBuoy, Paperclip, SendHorizontal, Star, X } from 
 import Burbujas from './Burbujas.jsx';
 import Opciones from './Opciones.jsx';
 import { ACEPTA, adjuntar } from '../lib/archivos.js';
-import { ESTADOS, esperandoAgente, estaAbierto, opcionesDeNodo } from '@mesabot/shared';
+import { ESTADOS, NIVELES, esperandoAgente, estaAbierto, opcionesDeNodo } from '@mesabot/shared';
 import Popup from './Popup.jsx';
 import Avance from './Avance.jsx';
 import Espera from './Espera.jsx';
@@ -170,8 +170,9 @@ export default function Chat({ tickets, mensajes, enLinea, elegido, setElegido, 
               </div>
             )}
             <div className="linea"><b>{folioDe(ticket)}</b><span className="mut">{ticket.categoria}</span><span className={`pill ${ESTADOS[ticket.estado].tono}`}>{ESTADOS[ticket.estado].etiqueta}</span></div>
-            <Avance estado={ticket.estado} />
-            {ticket.visita && <small>Visita: {new Date(ticket.visita).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })}{ticket.asignado && ` · atiende ${ticket.asignado}`}</small>}
+            <Avance estado={ticket.estado} nivel={ticket.nivel} />
+            {ticket.nivel_max > 1 && <small>Atiende: <b>{NIVELES[ticket.nivel]}</b></small>}
+            {ticket.visita && ticket.estado !== 'en_cola' && <small>Visita: {new Date(ticket.visita).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })}{ticket.asignado && ` · atiende ${ticket.asignado}`}</small>}
           </div>
         )}
       <div className="mensajes" aria-live="polite">
@@ -204,7 +205,7 @@ export default function Chat({ tickets, mensajes, enLinea, elegido, setElegido, 
         {error && <div className="error" role="alert">{error}</div>}
         {enBot && <Opciones opciones={opcionesDeNodo(ticket.arbol, ticket.nodo)} alElegir={(o) => (o.accion === 'escalar' ? pedirAgente() : elegir(ticket, o))} />}
         {ticket?.estado === 'por_confirmar' && <button className="btn p" disabled={!enLinea} onClick={() => preguntarResuelto(ticket)}>Confirmar solución</button>}
-        {ticket?.estado === 'en_cola' && <button className="btn peligro" disabled={!enLinea} onClick={() => setPopup({ titulo: '¿Cancelar el ticket?', acciones: [{ texto: 'Sí, cancelar', principal: true, hacer: () => accion(ticket, 'cancelar') }, { texto: 'No' }] })}>Cancelar ticket</button>}
+        {ticket?.estado === 'en_cola' && !(ticket.nivel_max > 1) && <button className="btn peligro" disabled={!enLinea} onClick={() => setPopup({ titulo: '¿Cancelar el ticket?', acciones: [{ texto: 'Sí, cancelar', principal: true, hacer: () => accion(ticket, 'cancelar') }, { texto: 'No' }] })}>Cancelar ticket</button>}
         {ticket && !enBot && !enEspera && (
           <form onSubmit={enviarTexto}>
             <label className="btn clip" aria-label="Adjuntar archivo o foto"><Paperclip size={18} /><input type="file" accept={ACEPTA} onChange={elegirArchivo} /></label>

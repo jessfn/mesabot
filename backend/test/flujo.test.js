@@ -1,5 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { io } from 'socket.io-client';
 import { randomUUID } from 'node:crypto';
 import { ARBOL_INICIAL, esperandoAgente, validarArbol } from '@mesabot/shared';
 import { crearApp } from '../src/app.js';
@@ -42,11 +43,13 @@ test('flujo completo: sincronizar, atender, visitar, confirmar y calificar', asy
 
   const accion = (token, a, extra) => pedir(`/tickets/${id}/accion`, token, { accion: a, ...extra });
   assert.equal((await accion(usuario, 'tomar')).status, 403, 'el usuario no puede tomar tickets');
-  assert.equal((await pedir(`/tickets/${id}`, tecnico)).status, 404, 'el técnico solo ve visitas');
+  assert.equal((await pedir(`/tickets/${id}`, tecnico)).status, 404, 'el técnico solo ve lo escalado a su nivel');
   assert.equal((await accion(agente, 'tomar')).status, 200);
   assert.equal((await accion(agente, 'tomar')).status, 409);
-  assert.equal((await accion(agente, 'programar_visita', {})).status, 400);
-  assert.equal((await accion(agente, 'programar_visita', { visita: '2030-01-01T10:00' })).status, 200);
+  assert.equal((await accion(agente, 'escalar', { motivo: 'Requiere revisar el equipo', intentado: 'Reinicio y cambio de cable' })).status, 200);
+  assert.equal((await accion(tecnico, 'tomar')).status, 200);
+  assert.equal((await accion(tecnico, 'programar_visita', {})).status, 400);
+  assert.equal((await accion(tecnico, 'programar_visita', { visita: '2030-01-01T10:00' })).status, 200);
   assert.equal((await accion(tecnico, 'iniciar_reparacion')).status, 200);
   assert.equal((await accion(tecnico, 'resolver')).status, 400, 'exige describir el trabajo');
   const subir = (nombre, datos) => fetch(`${base}/tickets/${id}/archivos?id=${randomUUID()}&mensaje=${randomUUID()}&nombre=${nombre}`,
@@ -151,4 +154,85 @@ test('palomitas: entregado cuando el otro lado descarga, leído cuando lo abre',
   assert.ok(d.entregado && !d.leido);
   await pedir(`/tickets/${id}/leido`, usuario, { ids: [d.id] });
   assert.ok((await detalle()).leido);
+});
+
+test('niveles: escalar, devolver, decidir y quién puede responder', async () => {
+  const [usuario, agente, tecnico, jefe] = await Promise.all(['usuario', 'agente', 'tecnico', 'subdirector'].map(entrar));
+  const id = randomUUID();
+  await pedir('/mi/sync', usuario, { tickets: [{ id, categoria: 'Computadora', estado: 'en_cola', creado: Date.now() }], mensajes: [] });
+  const accion = async (token, a, extra) => (await pedir(`/tickets/${id}/accion`, token, { accion: a, ...extra })).status;
+  const decir = async (token) => (await pedir(`/tickets/${id}/mensajes`, token, { texto: 'Hola' })).status;
+  const ver = async (token) => (await pedir(`/tickets/${id}`, token)).data;
+  const porque = { motivo: 'No se resolvió por mensaje', intentado: 'Reinicio y limpieza' };
+
+  assert.equal((await ver(jefe)).ticket, undefined, 'aún no llega a subdirección');
+  assert.equal(await decir(agente), 200);
+  assert.equal((await ver(agente)).ticket.estado, 'en_revision', 'contestar toma el caso');
+  assert.equal(await accion(agente, 'escalar', { motivo: 'corto' }), 400);
+  assert.equal(await accion(agente, 'escalar', porque), 200);
+  let t = (await ver(agente)).ticket;
+  assert.deepEqual([t.nivel, t.estado, t.asignado], [2, 'en_cola', null]);
+  assert.equal(await decir(agente), 403, 'el nivel anterior solo consulta');
+  assert.equal(await accion(agente, 'tomar'), 403);
+  assert.equal(await accion(usuario, 'cancelar'), 409, 'un caso escalado ya no se cancela');
+
+  assert.equal(await accion(tecnico, 'escalar', porque), 200);
+  assert.equal(await accion(jefe, 'escalar', porque), 409, 'no hay nivel 4');
+  assert.equal(await accion(jefe, 'tomar'), 200);
+  assert.equal(await decir(jefe), 200);
+  assert.equal(await accion(jefe, 'decidir', { decision: 'Se autoriza el cambio de equipo.' }), 200);
+  assert.equal(await accion(jefe, 'devolver', { motivo: 'Instalar el equipo nuevo' }), 200);
+  assert.equal(await decir(jefe), 403);
+  assert.equal(await accion(tecnico, 'tomar'), 200);
+  assert.equal(await accion(tecnico, 'resolver', { solucion: 'Se instaló el equipo nuevo.' }), 200);
+  assert.equal(await accion(usuario, 'confirmar'), 200);
+
+  const d = await ver(jefe);
+  assert.deepEqual(d.escalamientos.map((e) => [e.de, e.a]), [[1, 2], [2, 3], [3, 2]]);
+  assert.ok(d.ticket.decision);
+  const mios = (await pedir('/mi/estado', usuario)).data;
+  assert.ok(mios.mensajes.some((m) => m.texto.includes('pasó a Soporte técnico')));
+  assert.ok(!JSON.stringify(mios).includes('Reinicio y limpieza'), 'las notas internas no llegan a la app');
+  const pdf = await fetch(`${base}/tickets/${id}/pdf`, { headers: { authorization: `Bearer ${jefe}` } });
+  assert.equal(pdf.status, 200);
+});
+
+test('reparto: al menos cargado, con tope, y se mueve si alguien se ausenta', async () => {
+  const admin = await entrar('admin');
+  const clave = 'clave-larga-1';
+  const crear = (n) => pedir('/usuarios', admin, { nombre: n, correo: `${n}@demo.local`, rol: 'tecnico', clave });
+  await crear('ana'); await crear('beto');
+  // Se vacía la cola que dejaron las demás pruebas.
+  await srv.db.query("UPDATE tickets SET estado = 'cancelado'");
+  const sesionDe = async (c, k) => (await pedir('/auth/entrar', null, { correo: `${c}@demo.local`, clave: k })).data.token;
+  const [ana, beto, agente, usuario] = [await sesionDe('ana', clave), await sesionDe('beto', clave), await entrar('agente'), await entrar('usuario')];
+  const abrir = (token) => new Promise((r, no) => { const s = io(base.replace('/api', ''), { auth: { token }, transports: ['websocket'] }); s.on('connect', () => r(s)); s.on('connect_error', no); });
+  const sockets = [await abrir(ana), await abrir(beto)];
+  const equipo = async () => (await pedir('/equipo', agente)).data;
+  const de = async (n) => (await equipo()).find((u) => u.nombre === n);
+  const porque = { motivo: 'Requiere visita al sitio', intentado: 'Se reinició el equipo' };
+  const nuevo = async (extra) => {
+    const id = randomUUID();
+    await pedir('/mi/sync', usuario, { tickets: [{ id, categoria: 'Red', estado: 'en_cola', creado: Date.now() }], mensajes: [] });
+    const r = await pedir(`/tickets/${id}/accion`, agente, { accion: 'escalar', ...porque, ...extra });
+    return { id, status: r.status };
+  };
+  for (let i = 0; i < 4; i++) await nuevo();
+  assert.deepEqual([(await de('ana')).carga, (await de('beto')).carga], [2, 2], 'parejo');
+  for (let i = 0; i < 7; i++) await nuevo();
+  assert.deepEqual([(await de('ana')).carga, (await de('beto')).carga], [5, 5], 'tope de 5');
+  const lista = (await pedir('/tickets', agente)).data;
+  assert.equal(lista.filter((t) => t.nivel === 2 && t.estado === 'en_cola' && !t.asignado_id).length, 1, 'el sobrante espera');
+
+  await pedir('/equipo/disponible', ana, { disponible: false });
+  assert.equal((await de('ana')).carga, 0, 'suelta lo que no había tomado');
+  const idAna = (await de('ana')).id;
+  assert.equal((await nuevo({ a: idAna })).status, 409, 'no se asigna a un ausente');
+  await pedir('/equipo/disponible', ana, { disponible: true });
+  assert.equal((await de('ana')).carga, 5);
+
+  const suyo = (await pedir('/tickets', agente)).data.find((t) => t.asignado === 'beto' && t.estado === 'en_cola');
+  assert.equal((await pedir(`/tickets/${suyo.id}/asignar`, agente, { a: idAna })).status, 403, 'otro nivel no reasigna');
+  assert.equal((await pedir(`/tickets/${suyo.id}/asignar`, beto, { a: idAna })).status, 200);
+  sockets.forEach((s) => s.close());
 });

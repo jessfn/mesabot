@@ -1,6 +1,6 @@
 import { hashClave } from './auth.js';
 
-export const ROLES = ['usuario', 'agente', 'tecnico', 'admin'];
+export const ROLES = ['usuario', 'agente', 'tecnico', 'subdirector', 'admin'];
 
 export async function guardarUsuario(db, { nombre, correo, rol, area, clave }, { actualizar = false } = {}) {
   const conflicto = actualizar

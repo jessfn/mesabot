@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pencil, UserPlus, X } from 'lucide-react';
 import { api } from '../lib/api.js';
 
-const ROLES = { usuario: 'Usuario de la app', agente: 'Agente de mesa', tecnico: 'Técnico en sitio', admin: 'Administrador' };
+const ROLES = { usuario: 'Usuario de la app', agente: 'Nivel 1 · Mesa de ayuda', tecnico: 'Nivel 2 · Soporte técnico', subdirector: 'Nivel 3 · Subdirector', admin: 'Administrador' };
 
 export default function Usuarios() {
   const [lista, setLista] = useState([]);

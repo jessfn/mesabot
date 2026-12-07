@@ -11,8 +11,9 @@ import { crearServicioTickets } from './services/tickets.js';
 import { crearAlmacen } from './services/archivos.js';
 import { crearServicioAdmin } from './services/admin.js';
 import { crearServicioPush } from './services/push.js';
+import { crearReparto } from './services/reparto.js';
 
-export async function crearApp(rutaDb, { origen = process.env.CORS_ORIGIN, carpeta, enviarPush } = {}) {
+export async function crearApp(rutaDb, { origen = process.env.CORS_ORIGIN, carpeta, enviarPush, gracia = 60_000 } = {}) {
   const db = await abrirDb(rutaDb);
   const auth = crearAuth(db);
   const app = express();
@@ -33,13 +34,28 @@ export async function crearApp(rutaDb, { origen = process.env.CORS_ORIGIN, carpe
   const push = crearServicioPush(db, { asunto: origen?.startsWith('https://') ? origen : 'https://mesadeservicio.geodatos.com.mx', enviar: enviarPush });
   // Se envía sin esperar: un servicio de avisos lento no debe frenar la atención.
   const notificar = (usuarioId, aviso) => push.notificar(usuarioId, aviso).catch((e) => console.error('Avisos:', e.message));
-  const tickets = crearServicioTickets(db, avisar, notificar);
+  // Presencia: está quien tiene el panel abierto. El margen evita mover casos al recargar la página.
+  const conexiones = new Map();
+  const salidas = new Map();
+  const conectado = (id) => conexiones.get(id) > 0 || Date.now() - (salidas.get(id) ?? -Infinity) < gracia;
+  const reparto = crearReparto(db, conectado, avisar);
+  const avisarEquipo = () => io.to('staff').emit('equipo');
+  const tickets = crearServicioTickets(db, avisar, notificar, reparto);
   const admin = crearServicioAdmin(db, (id) => io.in(`id:${id}`).disconnectSockets(true));
   const almacen = crearAlmacen(carpeta || process.env.ARCHIVOS || mkdtempSync(join(tmpdir(), 'mesabot-')));
 
   io.on('connection', (socket) => {
     const u = socket.data.usuario;
     let ultimo = 0;
+    if (u.rol !== 'usuario') {
+      conexiones.set(u.id, (conexiones.get(u.id) ?? 0) + 1);
+      reparto.repartir().then(avisarEquipo);
+      socket.on('disconnect', () => {
+        conexiones.set(u.id, conexiones.get(u.id) - 1);
+        salidas.set(u.id, Date.now());
+        avisarEquipo();
+      });
+    }
     socket.on('escribiendo', async (ticketId) => {
       if (typeof ticketId !== 'string' || Date.now() - ultimo < 1000) return;
       ultimo = Date.now();
@@ -50,6 +66,8 @@ export async function crearApp(rutaDb, { origen = process.env.CORS_ORIGIN, carpe
 
   setInterval(() => tickets.cerrarVencidos().catch((e) => console.error(e)), 10 * 60_000).unref();
 
+  setInterval(() => reparto.repartir(), 60_000).unref();
+
   // La app y el panel viven en otro subdominio: solo ese origen puede llamar a la API.
   app.use((req, res, next) => {
     if (origen && req.get('origin') === origen) {
@@ -59,7 +77,7 @@ export async function crearApp(rutaDb, { origen = process.env.CORS_ORIGIN, carpe
     next();
   });
   app.use(express.json({ limit: '1mb' }));
-  app.use('/api', crearRutas({ db, auth, tickets, admin, almacen, avisarBot, push }));
+  app.use('/api', crearRutas({ db, auth, tickets, admin, almacen, avisarBot, push, reparto, avisarEquipo }));
   app.use((err, _req, res, _next) => {
     const status = err.status || 500;
     if (status >= 500) console.error(err);

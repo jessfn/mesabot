@@ -44,3 +44,22 @@ ALTER TABLE mensajes ADD COLUMN IF NOT EXISTS leido BIGINT;
 -- Versión 5: acuse de entrega
 ALTER TABLE mensajes ADD COLUMN IF NOT EXISTS entregado BIGINT;
 UPDATE mensajes SET entregado = leido WHERE entregado IS NULL AND leido IS NOT NULL;
+
+-- Versión 6: tres niveles de atención
+ALTER TABLE usuarios DROP CONSTRAINT IF EXISTS usuarios_rol_check;
+ALTER TABLE usuarios ADD CONSTRAINT usuarios_rol_check CHECK (rol IN ('usuario','agente','tecnico','subdirector','admin'));
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS nivel INTEGER;
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS nivel_max INTEGER;
+UPDATE tickets SET nivel = CASE WHEN visita IS NULL THEN 1 ELSE 2 END WHERE nivel IS NULL;
+UPDATE tickets SET nivel_max = nivel WHERE nivel_max IS NULL;
+ALTER TABLE tickets ALTER COLUMN nivel SET DEFAULT 1;
+ALTER TABLE tickets ALTER COLUMN nivel_max SET DEFAULT 1;
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS decision TEXT;
+CREATE TABLE IF NOT EXISTS escalamientos(
+  id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY, ticket_id TEXT NOT NULL REFERENCES tickets(id),
+  de INTEGER NOT NULL, a INTEGER NOT NULL, motivo TEXT NOT NULL, intentado TEXT,
+  actor_id INTEGER NOT NULL REFERENCES usuarios(id), creado BIGINT NOT NULL);
+
+-- Versión 7: reparto de casos
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS disponible BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS ultima_asignacion BIGINT NOT NULL DEFAULT 0;

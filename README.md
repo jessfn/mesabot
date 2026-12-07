@@ -28,7 +28,7 @@ npm run dev
 - Panel: http://localhost:5174/administracion/
 - API: http://localhost:4000
 
-Las cuentas de desarrollo (`usuario@`, `agente@`, `tecnico@`, `admin@demo.local`) y su contraseña están en
+Las cuentas de desarrollo (`usuario@`, `agente@`, `tecnico@`, `subdirector@`, `admin@demo.local`) y su contraseña están en
 `backend/src/seed.js`. También están ahí las cuentas de prueba `jess@gmail.com` (app) y `jess1@gmail.com` (admin).
 Ninguna se crea con `NODE_ENV=production`.
 
@@ -76,6 +76,8 @@ La contraseña de la base se pide al instalar y queda en `backend/.env` (fuera d
 
 ## Funciones
 
+- Tres niveles de atención: 1 Mesa de ayuda (`agente`), 2 Soporte técnico con visitas (`tecnico`) y 3 Subdirección (`subdirector`). Se escala a mano con motivo y lo intentado; el chat es el mismo, el nivel anterior solo consulta y se puede devolver. Un caso con 30 minutos en cola se marca como "Sin atender".
+- Reparto de casos: cada uno se asigna a quien tiene el panel abierto, está disponible y tiene menos casos (máximo 5). La vista **Equipo** muestra quién atiende qué; se puede reasignar a un compañero.
 - Acuse de lectura en ambos lados: palomitas de enviado, entregado (dos grises) y leído (dos azules). La app no permite zoom.
 - Al pasar a un agente, la app muestra la búsqueda animada con un sonido suave (se puede silenciar), celebra cuando lo encuentra y no permite escribir hasta que alguien de la mesa conteste.
 - Notificaciones push con la app cerrada (mensajes, archivos y cambios de estatus). Requiere HTTPS y que el usuario las active; en iPhone, además, instalar la app en la pantalla de inicio.

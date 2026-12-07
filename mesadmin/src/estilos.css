@@ -133,3 +133,28 @@ nav .salir svg{width:17px;height:17px;filter:drop-shadow(0 1px 2px #0006)}
 @media(max-width:760px){nav .salir{position:sticky;right:0;margin:0 0 0 auto;width:34px;height:34px;background-color:#611232}}
 .msg time{display:flex;justify-content:flex-end;align-items:center;gap:4px}
 .palomitas{display:inline-flex;align-items:center;color:#8b8386}.palomitas.leida{color:#139cf0}
+
+/* Niveles de atención */
+.barra-tickets{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin-bottom:11px}
+.barra-tickets .buscar{margin:0;flex:1 1 220px}
+.niveles{display:flex;gap:2px;padding:3px;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow-x:auto;max-width:100%}
+.niveles button{border:0;background:none;border-radius:7px;padding:4px 10px;font-size:11.5px;white-space:nowrap;color:var(--mut)}
+.niveles button[aria-pressed=true]{background:var(--acc);color:#fff;font-weight:700}
+.pill.nivel{color:#fff}.pill.n1{background:#1e5b4f}.pill.n2{background:#6b4c9a}.pill.n3{background:#a8482b}
+.pill.tarde{background:#fde5e1;color:#a1251b}
+.consulta{background:var(--infos);color:var(--info);border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600}
+.btn.escalar{border-color:#6b4c9a;color:#6b4c9a}
+.paso{border:1px solid var(--line);border-radius:10px;padding:8px}
+.llegada{position:fixed;right:16px;bottom:16px;z-index:30;display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:12px;padding:10px 12px;box-shadow:0 10px 28px #0003;max-width:calc(100% - 32px)}
+/* Equipo y reparto */
+.disponible{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);border-radius:99px;padding:4px 10px;font-size:11.5px;font-weight:700;color:var(--mut);flex-shrink:0}
+.disponible i,.punto{width:8px;height:8px;border-radius:50%;background:#b5adb0;flex-shrink:0}
+.disponible.si{color:#1e5b4f}.disponible.si i,.punto.libre{background:#2e9e6b}.punto.lleno{background:#d6453d}.punto.ausente{background:#e0a11b}
+.mios{display:flex;align-items:center;gap:5px;font-size:11.5px;white-space:nowrap}.mios input{width:auto}
+.atiende{font-weight:700;color:var(--mut)}.atiende.yo{color:var(--acc)}
+.equipo{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));align-items:start}
+.equipo section{display:flex;flex-direction:column;gap:8px}
+.equipo h3{display:flex;align-items:center;gap:7px;margin:0;font-size:12.5px;border-bottom:2px solid var(--oros);padding-bottom:5px}
+.persona{display:flex;flex-direction:column;gap:6px}.persona>div:first-child{display:flex;align-items:center;gap:7px}.persona>div:first-child small{margin-left:auto}
+.carga{display:flex;align-items:center;gap:8px}.carga span{flex:1;height:6px;border-radius:99px;background:var(--bg);overflow:hidden}.carga u{display:block;height:100%;background:var(--bar)}
+.casos{display:flex;flex-wrap:wrap;gap:5px}.casos button{border:1px solid var(--line);background:var(--card);border-radius:7px;padding:2px 7px;font-size:11px;color:var(--acc)}

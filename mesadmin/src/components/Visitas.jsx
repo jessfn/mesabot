@@ -3,7 +3,7 @@ import { ESTADOS, estaAbierto } from '@mesabot/shared';
 import { fecha } from '../lib/formato.js';
 
 export default function Visitas({ tickets, alAbrir }) {
-  const lista = tickets.filter((t) => t.visita && estaAbierto(t.estado)).sort((a, b) => a.visita.localeCompare(b.visita));
+  const lista = tickets.filter((t) => t.visita && t.nivel === 2 && estaAbierto(t.estado)).sort((a, b) => a.visita.localeCompare(b.visita));
   if (!lista.length) return <div className="tarjeta"><p className="mut">No hay visitas pendientes.</p></div>;
   return (
     <div className="agenda">
