@@ -12,14 +12,18 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icono.svg'],
+      includeAssets: ['favicon.png', 'apple-touch-icon.png'],
       manifest: {
         name: 'MesaBot', short_name: 'MesaBot', lang: 'es',
         description: 'Mesa de servicio con asistente que funciona sin internet',
-        display: 'standalone', start_url: '/', theme_color: '#611232', background_color: '#611232',
-        icons: [{ src: 'icono.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }]
+        display: 'standalone', start_url: '/', theme_color: '#611232', background_color: '#690220',
+        icons: [
+          { src: 'icono-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icono-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icono-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+        ]
       },
-      workbox: { importScripts: ['push-sw.js'], globPatterns: ['**/*.{js,css,html,svg,woff2}'], navigateFallbackDenylist: [/^\/api/, /^\/socket\.io/, /^\/administracion/] }
+      workbox: { importScripts: ['push-sw.js'], globPatterns: ['**/*.{js,css,html,png,svg,woff2}'], navigateFallbackDenylist: [/^\/api/, /^\/socket\.io/, /^\/administracion/] }
     })
   ],
   server: { port: 5173, strictPort: true, proxy },
