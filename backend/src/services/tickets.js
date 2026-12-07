@@ -93,6 +93,7 @@ export function crearServicioTickets(db, avisar, notificar, reparto) {
     if (falla) throw new HttpError(409, `El ticket ya está en "${ESTADOS[t.estado].etiqueta}" (${NIVELES[t.nivel]}).`);
     if (def.salto) return mover(usuario, t, def, datos);
     if (nombreAccion === 'decidir') return decidir(usuario, t, datos);
+    if (nombreAccion === 'cerrar') return cerrar(usuario, t);
     const extra = {};
     let aviso = `${folio(t.numero)} · ${ESTADOS[def.a].etiqueta}`;
     if (nombreAccion === 'tomar') extra.asignado_id = usuario.id;
@@ -137,6 +138,19 @@ export function crearServicioTickets(db, avisar, notificar, reparto) {
     await db.tx(async (q) => {
       await q.query('UPDATE tickets SET asignado_id = $1 WHERE id = $2', [u.id, id]);
       if (t.estado !== 'en_cola') await insertarMensaje(q, { usuarioId: t.usuario_id, ticketId: id, autor: 'sistema', cuerpo: `${folio(t.numero)} · Ahora te atiende ${u.nombre}` });
+    });
+    await reparto.repartir();
+    avisar(t.usuario_id);
+  }
+
+  // Cierre pedido por la persona. Si nadie alcanzó a atenderla queda cancelada; si no, finalizada.
+  async function cerrar(usuario, t) {
+    const atendido = t.estado === 'por_confirmar' || (await todas(db, "SELECT 1 FROM mensajes WHERE ticket_id = $1 AND autor IN ('agente','tecnico') LIMIT 1", [t.id])).length > 0;
+    const destinoFinal = atendido ? 'finalizado' : 'cancelado';
+    const extra = atendido && !t.solucion ? { solucion: 'La persona usuaria dio por terminada la solicitud al iniciar una nueva.' } : {};
+    await db.tx(async (q) => {
+      await cambiarEstado(q, t.id, t.estado, destinoFinal, usuario.id, extra);
+      await insertarMensaje(q, { usuarioId: t.usuario_id, ticketId: t.id, autor: 'sistema', cuerpo: `${folio(t.numero)} · Cerrado por la persona usuaria` });
     });
     await reparto.repartir();
     avisar(t.usuario_id);

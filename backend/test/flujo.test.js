@@ -236,3 +236,27 @@ test('reparto: al menos cargado, con tope, y se mueve si alguien se ausenta', as
   assert.equal((await pedir(`/tickets/${suyo.id}/asignar`, beto, { a: idAna })).status, 200);
   sockets.forEach((s) => s.close());
 });
+
+test('cerrar desde la app: finalizada si ya la atendían, cancelada si no', async () => {
+  const [usuario, agente] = await Promise.all(['usuario', 'agente'].map(entrar));
+  const crear = async () => {
+    const id = randomUUID();
+    await pedir('/mi/sync', usuario, { tickets: [{ id, categoria: 'Correo', estado: 'en_cola', creado: Date.now() }], mensajes: [] });
+    return id;
+  };
+  const cerrar = async (id, token = usuario) => (await pedir(`/tickets/${id}/accion`, token, { accion: 'cerrar' })).status;
+  const ver = async (id) => (await pedir(`/tickets/${id}`, agente)).data.ticket;
+
+  const sinAtender = await crear();
+  assert.equal(await cerrar(sinAtender, agente), 403, 'solo la persona dueña');
+  assert.equal(await cerrar(sinAtender), 200);
+  assert.equal((await ver(sinAtender)).estado, 'cancelado');
+  assert.equal(await cerrar(sinAtender), 409);
+
+  const atendido = await crear();
+  await pedir(`/tickets/${atendido}/mensajes`, agente, { texto: 'Hola' });
+  assert.equal(await cerrar(atendido), 200);
+  const t = await ver(atendido);
+  assert.equal(t.estado, 'finalizado');
+  assert.ok(t.cerrado && t.solucion);
+});

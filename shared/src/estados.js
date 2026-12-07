@@ -34,6 +34,8 @@ export const ACCIONES = {
   devolver: { texto: 'Devolver', de: EN_CURSO, a: 'en_cola', roles: MESA, nivel: [2, 3], salto: -1 },
   confirmar: { texto: 'Sí, cerrar', de: ['por_confirmar'], a: 'finalizado', roles: ['usuario'] },
   reabrir: { texto: 'Sigue fallando', de: ['por_confirmar'], a: 'en_revision', roles: ['usuario'] },
+  // Se pide ayuda nueva: la solicitud actual termina (solo hay una a la vez).
+  cerrar: { texto: 'Cerrar solicitud', de: [...EN_CURSO, 'por_confirmar'], a: 'finalizado', roles: ['usuario'] },
   cancelar: { texto: 'Cancelar ticket', de: ['en_cola'], a: 'cancelado', roles: ['usuario', 'agente', 'admin'], sinEscalar: true }
 };
 

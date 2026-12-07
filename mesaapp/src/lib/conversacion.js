@@ -50,3 +50,9 @@ export async function escribir(ticketId, texto) {
   await decir(ticketId, 'usuario', texto);
   return enviar();
 }
+
+// Una solicitud que nunca llegó al servidor se descarta aquí mismo.
+export async function descartar(ticket) {
+  await db.tickets.update(ticket.id, { estado: 'cancelado', pendiente: 0 });
+  await db.mensajes.where('ticket_id').equals(ticket.id).modify({ pendiente: 0 });
+}

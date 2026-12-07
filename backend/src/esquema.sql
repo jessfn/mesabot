@@ -66,3 +66,9 @@ ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS ultima_asignacion BIGINT NOT NULL 
 
 -- Versión 8: se retiró "pedir información" (se pregunta por el chat); nada queda atorado en esa espera.
 UPDATE tickets SET estado = 'en_revision' WHERE estado = 'esperando_usuario';
+
+-- Versión 9: una sola solicitud abierta por persona; las anteriores que quedaron abiertas se cierran.
+UPDATE tickets t SET cerrado = (EXTRACT(EPOCH FROM now()) * 1000)::bigint,
+  estado = CASE WHEN EXISTS (SELECT 1 FROM mensajes m WHERE m.ticket_id = t.id AND m.autor IN ('agente','tecnico')) THEN 'finalizado' ELSE 'cancelado' END
+WHERE t.estado NOT IN ('finalizado','cancelado')
+  AND EXISTS (SELECT 1 FROM tickets n WHERE n.usuario_id = t.usuario_id AND n.numero > t.numero AND n.estado NOT IN ('finalizado','cancelado'));

@@ -12,7 +12,7 @@ import { sonidoListo } from '../lib/sonido.js';
 import { useLectura } from '../lib/lectura.js';
 import { api } from '../lib/api.js';
 import { avisarEscribiendo, sincronizar } from '../lib/sync.js';
-import { elegir, escalar, escribir, folioDe, nuevoTicket } from '../lib/conversacion.js';
+import { descartar, elegir, escalar, escribir, folioDe, nuevoTicket } from '../lib/conversacion.js';
 
 const leer = (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
 const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } };
@@ -141,14 +141,32 @@ export default function Chat({ tickets, mensajes, enLinea, elegido, setElegido, 
     });
   }
 
+  const soloLocal = (t) => t.estado === 'diagnostico' || t.estado === 'pendiente_envio';
+
+  async function empezarDeNuevo() {
+    setError('');
+    try {
+      for (const t of abiertos) {
+        if (soloLocal(t)) { await descartar(t); continue; }
+        // Quien cierra por su cuenta no necesita que le pidan calificar encima de la solicitud nueva.
+        avisados.current.add(`${t.id}:finalizado`);
+        guardar('avisados', `${leer('avisados')} ${t.id}:finalizado`.trim());
+        await api(`/tickets/${t.id}/accion`, { accion: 'cerrar' });
+      }
+      await sincronizar().catch(() => {});
+      setElegido(null);
+      await nuevoTicket();
+    } catch (e) { setError(e.message); }
+  }
+
+  // Una sola solicitud a la vez: pedir ayuda nueva da por terminada la actual.
   function otraAyuda() {
     if (!abiertos.length) return nuevoTicket();
-    if (abiertos.some((t) => t.estado === 'diagnostico')) {
-      return setPopup({ titulo: 'Termina la solicitud actual', texto: 'Ya hay una solicitud en diagnóstico. Resuélvela o ciérrala para abrir otra.',
-        acciones: [{ texto: 'Continuar', principal: true, hacer: () => setElegido(abiertos.find((t) => t.estado === 'diagnostico').id) }] });
+    if (!enLinea && !abiertos.every(soloLocal)) {
+      return setPopup({ titulo: 'Sin conexión', texto: 'Para cerrar tu solicitud actual y empezar otra se necesita internet.', acciones: [{ texto: 'Entendido', principal: true }] });
     }
-    setPopup({ titulo: 'Ya tienes un ticket abierto', texto: '¿Es un problema distinto?',
-      acciones: [{ texto: 'Crear otro ticket', principal: true, hacer: async () => { setElegido(null); await nuevoTicket(); } }, { texto: 'Continuar el actual' }] });
+    setPopup({ titulo: '¿Empezar una solicitud nueva?', texto: `${folioDe(ticket)} se dará por terminada y quedará en tu historial.`,
+      acciones: [{ texto: 'Sí, empezar otra', principal: true, hacer: empezarDeNuevo }, { texto: 'Seguir con la actual' }] });
   }
 
   function enviarTexto(e) {
@@ -164,11 +182,6 @@ export default function Chat({ tickets, mensajes, enLinea, elegido, setElegido, 
       <div className="conversacion">
         {ticket && (
           <div className="estatus" ref={medirBarra}>
-            {abiertos.length > 1 && (
-              <div className="chips">
-                {abiertos.map((t) => <button key={t.id} className={t.id === ticket.id ? 'activo' : ''} onClick={() => setElegido(t.id)}>{folioDe(t)}</button>)}
-              </div>
-            )}
             <div className="linea"><b>{folioDe(ticket)}</b><span className="mut">{ticket.categoria}</span><span className={`pill ${ESTADOS[ticket.estado].tono}`}>{ESTADOS[ticket.estado].etiqueta}</span></div>
             <Avance estado={ticket.estado} nivel={ticket.nivel} />
             {ticket.nivel_max > 1 && <small>Atiende: <b>{NIVELES[ticket.nivel]}</b></small>}
