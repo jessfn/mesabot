@@ -40,7 +40,6 @@ export default function Tablero({ rol, yo, tickets, alAbrir, escribiendo }) {
                   <small className="mut">{t.usuario} · {t.area}</small>
                   <small className={`atiende ${t.asignado_id === yo ? 'yo' : ''}`}>{t.asignado_id === yo ? 'Asignado a ti' : t.asignado ?? 'Sin asignar'}</small>
                   {t.estado === 'en_cola' && ahora - t.actualizado > ESPERA_LARGA && <span className="pill tarde">Sin atender · {duracion(ahora - t.actualizado)}</span>}
-                  {t.respondio && <span className="pill ok">Respondió · revisar</span>}
                   {escribiendo?.ticketId === t.id ? <span className="pill ok">escribiendo…</span> : <span className={`pill ${ESTADOS[t.estado].tono}`}>{ESTADOS[t.estado].etiqueta}</span>}
                 </button>
               ))}

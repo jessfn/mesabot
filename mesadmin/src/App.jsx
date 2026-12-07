@@ -77,18 +77,9 @@ function Panel({ s, salir }) {
   const yo = equipo.find((u) => u.id === s.usuario.id);
   const cambiarDisponible = () => api('/equipo/disponible', { disponible: !yo.disponible }).catch(() => {});
   const enCola = miCola.length;
-  const [llegada, setLlegada] = useState(null);
-  // Aviso cuando alguien contesta lo que le pregunté.
-  const respuestas = useRef(null);
-  useEffect(() => {
-    if (!tickets.length) return;
-    const mias = tickets.filter((t) => t.respondio && t.asignado_id === s.usuario.id);
-    const nueva = respuestas.current && mias.find((t) => !respuestas.current.has(`${t.id}:${t.respondio}`));
-    if (nueva) setLlegada({ ...nueva, aviso: `${nueva.usuario} respondió en` });
-    respuestas.current = new Set(mias.map((t) => `${t.id}:${t.respondio}`));
-  }, [tickets]);
   // Aviso cuando me asignan un caso.
   const conocidos = useRef(null);
+  const [llegada, setLlegada] = useState(null);
   useEffect(() => {
     if (!tickets.length) return;
     const mios = tickets.filter((t) => t.estado === 'en_cola' && t.asignado_id === s.usuario.id);
@@ -144,7 +135,7 @@ function Panel({ s, salir }) {
       {llegada && (
         <div className="llegada" role="status">
           <Bell size={16} />
-          <span>{llegada.aviso ?? 'Te asignaron'} <b>{llegada.folio}</b></span>
+          <span>Te asignaron <b>{llegada.folio}</b></span>
           <button className="btn p" onClick={() => { setAbierto(llegada.id); setLlegada(null); }}>Abrir</button>
           <button className="btn" onClick={() => setLlegada(null)}>Cerrar</button>
         </div>

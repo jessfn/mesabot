@@ -26,11 +26,9 @@ const EN_CURSO = ['en_cola', 'en_revision', 'esperando_usuario', 'visita_program
 
 export const ACCIONES = {
   tomar: { texto: 'Tomar ticket', de: ['en_cola'], a: 'en_revision', roles: MESA },
-  pedir_info: { texto: 'Pedir información', de: ['en_revision'], a: 'esperando_usuario', roles: MESA },
-  retomar: { texto: 'Continuar sin respuesta', de: ['esperando_usuario'], a: 'en_revision', roles: MESA },
   programar_visita: { texto: 'Programar visita', de: ['en_revision', 'visita_programada'], a: 'visita_programada', roles: SITIO, nivel: [2] },
   iniciar_reparacion: { texto: 'Iniciar reparación', de: ['visita_programada'], a: 'en_reparacion', roles: SITIO, nivel: [2] },
-  resolver: { texto: 'Resolver y documentar', de: ['en_revision', 'esperando_usuario', 'en_reparacion'], a: 'por_confirmar', roles: MESA },
+  resolver: { texto: 'Resolver y documentar', de: ['en_revision', 'en_reparacion'], a: 'por_confirmar', roles: MESA },
   decidir: { texto: 'Registrar decisión', de: ['en_revision'], a: 'en_revision', roles: ['subdirector', 'admin'], nivel: [3] },
   escalar: { texto: 'Escalar', de: EN_CURSO, a: 'en_cola', roles: MESA, nivel: [1, 2], salto: 1 },
   devolver: { texto: 'Devolver', de: EN_CURSO, a: 'en_cola', roles: MESA, nivel: [2, 3], salto: -1 },

@@ -64,6 +64,5 @@ CREATE TABLE IF NOT EXISTS escalamientos(
 ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS disponible BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS ultima_asignacion BIGINT NOT NULL DEFAULT 0;
 
--- Versión 8: pedir información
-ALTER TABLE tickets ADD COLUMN IF NOT EXISTS pregunta TEXT;
-ALTER TABLE tickets ADD COLUMN IF NOT EXISTS respondio BIGINT;
+-- Versión 8: se retiró "pedir información" (se pregunta por el chat); nada queda atorado en esa espera.
+UPDATE tickets SET estado = 'en_revision' WHERE estado = 'esperando_usuario';

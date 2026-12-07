@@ -32,8 +32,7 @@ export function crearServicioTickets(db, avisar, notificar, reparto) {
   // `anterior` evita que dos personas apliquen la misma acción a la vez.
   async function cambiarEstado(q, id, anterior, estado, actorId, extra = {}) {
     const cierre = estado === 'finalizado' || estado === 'cancelado' ? { cerrado: Date.now() } : {};
-    // Cualquier cambio de estatus deja atrás la pregunta pendiente y la marca de "respondió".
-    const campos = { estado, actualizado: Date.now(), pregunta: null, respondio: null, ...cierre, ...extra };
+    const campos = { estado, actualizado: Date.now(), ...cierre, ...extra };
     const nombres = Object.keys(campos);
     const sets = nombres.map((c, i) => `${c} = $${i + 1}`).join(', ');
     const n = nombres.length;
@@ -42,9 +41,6 @@ export function crearServicioTickets(db, avisar, notificar, reparto) {
     if (!r.rows.length) throw new HttpError(409, 'El ticket cambió mientras lo atendías. Revísalo de nuevo.');
     await anotar(q, id, estado, actorId);
   }
-
-  // La persona contestó (con texto o archivo): el caso vuelve solo a quien lo atiende.
-  const contestado = (q, t, actorId) => cambiarEstado(q, t.id, 'esperando_usuario', 'en_revision', actorId, { respondio: Date.now() });
 
   // Recibe lo que el celular generó sin conexión. Repetir el envío no duplica nada.
   async function sincronizar(usuario, { tickets = [], mensajes = [] }) {
@@ -74,10 +70,7 @@ export function crearServicioTickets(db, avisar, notificar, reparto) {
         if (!idValido(m?.id) || !cuerpo || !['usuario', 'bot', 'sistema'].includes(m.autor)) throw new HttpError(400, 'Mensaje no válido.');
         const t = m.ticket_id ? await fila(q, m.ticket_id) : null;
         if (m.ticket_id && t?.usuario_id !== usuario.id) throw new HttpError(403, 'Ese ticket no es tuyo.');
-        const nuevo = await insertarMensaje(q, { id: m.id, usuarioId: usuario.id, ticketId: m.ticket_id || null, autor: m.autor, cuerpo, creado: Number(m.creado) || Date.now() });
-        if (nuevo && m.autor === 'usuario' && t?.estado === 'esperando_usuario') {
-          await contestado(q, t, usuario.id);
-        }
+        await insertarMensaje(q, { id: m.id, usuarioId: usuario.id, ticketId: m.ticket_id || null, autor: m.autor, cuerpo, creado: Number(m.creado) || Date.now() });
       }
     });
     await reparto.repartir();
@@ -115,21 +108,14 @@ export function crearServicioTickets(db, avisar, notificar, reparto) {
       if (extra.solucion.length < 10) throw new HttpError(400, 'Describe el trabajo realizado (mínimo 10 caracteres).');
     }
     if (nombreAccion === 'reabrir') extra.cerrado = null;
-    if (nombreAccion === 'pedir_info') {
-      extra.pregunta = texto(datos.pregunta, 500);
-      if (extra.pregunta.length < 5) throw new HttpError(400, 'Escribe qué información necesitas.');
-    }
     await db.tx(async (q) => {
       await cambiarEstado(q, id, t.estado, def.a, usuario.id, extra);
-      // La pregunta llega al chat como mensaje de la persona que atiende.
-      await insertarMensaje(q, extra.pregunta
-        ? { usuarioId: t.usuario_id, ticketId: id, autor: usuario.rol === 'tecnico' ? 'tecnico' : 'agente', nombre: usuario.nombre, cuerpo: extra.pregunta }
-        : { usuarioId: t.usuario_id, ticketId: id, autor: 'sistema', cuerpo: aviso });
+      await insertarMensaje(q, { usuarioId: t.usuario_id, ticketId: id, autor: 'sistema', cuerpo: aviso });
     });
     avisar(t.usuario_id);
     await reparto.repartir(); // un caso resuelto o cerrado libera lugar
     if (usuario.id !== t.usuario_id) {
-      const detalle = extra.pregunta ? extra.pregunta : def.a === 'por_confirmar' ? 'Tu ticket quedó resuelto. Confirma para cerrarlo.' : aviso.replace(`${folio(t.numero)} · `, '');
+      const detalle = def.a === 'por_confirmar' ? 'Tu ticket quedó resuelto. Confirma para cerrarlo.' : aviso.replace(`${folio(t.numero)} · `, '');
       notificarCambio(t, ESTADOS[def.a].etiqueta, detalle);
     }
   }
@@ -197,7 +183,6 @@ export function crearServicioTickets(db, avisar, notificar, reparto) {
       // Contestar un caso en cola es tomarlo: así no se queda sin responsable.
       if (t.estado === 'en_cola') await cambiarEstado(q, id, 'en_cola', 'en_revision', usuario.id, { asignado_id: usuario.id });
       await insertarMensaje(q, { usuarioId: t.usuario_id, ticketId: id, autor: usuario.rol === 'tecnico' ? 'tecnico' : 'agente', nombre: usuario.nombre, cuerpo: limpio });
-      await q.query('UPDATE tickets SET respondio = NULL WHERE id = $1', [id]);
     });
     avisar(t.usuario_id);
     notificarCambio(t, usuario.nombre, limpio); // incluye la primera respuesta, la que termina la espera
@@ -255,7 +240,6 @@ export function crearServicioTickets(db, avisar, notificar, reparto) {
       await q.query('INSERT INTO archivos VALUES ($1, $2, $3, $4, $5, $6, $7)', [id, ticketId, usuario.id, nombre, tipo, datos.length, Date.now()]);
       await insertarMensaje(q, { id: mensajeId, usuarioId: t.usuario_id, ticketId, archivoId: id, cuerpo: nombre,
         autor: esDuenio ? 'usuario' : usuario.rol === 'tecnico' ? 'tecnico' : 'agente', nombre: esDuenio ? null : usuario.nombre });
-      if (esDuenio && t.estado === 'esperando_usuario') await contestado(q, t, usuario.id);
     });
     avisar(t.usuario_id);
     if (!esDuenio) notificarCambio(t, usuario.nombre, `Te envió un archivo: ${nombre}`);
