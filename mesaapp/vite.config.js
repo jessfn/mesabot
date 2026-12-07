@@ -14,7 +14,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.png', 'apple-touch-icon.png'],
       manifest: {
-        name: 'MesaBot', short_name: 'MesaBot', lang: 'es',
+        name: 'Mesa de Servicio', short_name: 'Mesa de Servicio', lang: 'es',
         description: 'Mesa de servicio con asistente que funciona sin internet',
         display: 'standalone', start_url: '/', theme_color: '#611232', background_color: '#690220',
         icons: [

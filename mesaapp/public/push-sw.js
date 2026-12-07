@@ -7,7 +7,7 @@ self.addEventListener('push', (e) => {
     // Con la app a la vista no hace falta avisar. iOS exige mostrar siempre la notificación.
     const apple = /iPhone|iPad|iPod/.test(self.navigator.userAgent);
     if (!apple && ventanas.some((v) => v.visibilityState === 'visible')) return;
-    await self.registration.showNotification(d.titulo || 'MesaBot', {
+    await self.registration.showNotification(d.titulo || 'Mesa de Servicio', {
       body: d.cuerpo || 'Tienes novedades en tu ticket.', icon: '/icono-192.png', badge: '/insignia.png',
       tag: d.ticketId || 'mesabot', renotify: true, vibrate: [120, 60, 120], data: { ticketId: d.ticketId }
     });

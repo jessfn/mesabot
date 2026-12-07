@@ -16,7 +16,7 @@ const limpio = (t) => String(t ?? '').replace(/[  ]/g, ' ').replace(/[^\n\x20
 
 export function generarPdf({ ticket: t, mensajes, historial, archivos, escalamientos = [] }, { logos = {}, imagenes = [] } = {}) {
   const doc = new PDFDocument({ size: 'LETTER', margins: { top: 108, bottom: 64, left: 48, right: 48 }, bufferPages: true,
-    info: { Title: `Reporte de atención ${t.folio}`, Author: 'MesaBot' } });
+    info: { Title: `Reporte de atención ${t.folio}`, Author: 'Mesa de Servicio' } });
   const partes = [];
   doc.on('data', (p) => partes.push(p));
   const fin = new Promise((r) => doc.on('end', () => r(Buffer.concat(partes))));

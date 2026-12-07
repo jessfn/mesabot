@@ -69,7 +69,7 @@ function Principal({ sesion }) {
     <div className="app">
       <header>
         <span className="avatar"><Bot size={20} /></span>
-        <div><b>MesaBot</b><small>{escribiendo ? `${escribiendo.nombre} está escribiendo…` : enLinea ? 'En línea' : 'Sin conexión'}</small></div>
+        <div><b>Mesa de Servicio</b><small>{escribiendo ? `${escribiendo.nombre} está escribiendo…` : enLinea ? 'En línea' : 'Sin conexión'}</small></div>
         {instalar && <button onClick={instalar}><Download size={18} />Instalar</button>}
       </header>
       {!enLinea && <div className="sinred"><WifiOff size={14} />Sin internet · el asistente sigue respondiendo</div>}

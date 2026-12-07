@@ -28,8 +28,8 @@ export default function Avisos({ enLinea, compacto }) {
       </div>
     );
   }
-  if (permiso === 'no') return <p className="mut">{esIos() ? 'Para recibir notificaciones en iPhone: toca Compartir, «Agregar a inicio» y abre MesaBot desde ese icono.' : 'Este navegador no admite notificaciones.'}</p>;
-  if (permiso === 'denied') return <p className="mut">Las notificaciones están bloqueadas. Actívalas en los ajustes de tu celular para MesaBot.</p>;
+  if (permiso === 'no') return <p className="mut">{esIos() ? 'Para recibir notificaciones en iPhone: toca Compartir, «Agregar a inicio» y abre Mesa de Servicio desde ese icono.' : 'Este navegador no admite notificaciones.'}</p>;
+  if (permiso === 'denied') return <p className="mut">Las notificaciones están bloqueadas. Actívalas en los ajustes de tu celular para Mesa de Servicio.</p>;
   if (permiso === 'default') return <button className="btn" onClick={activar}><Bell size={18} />Activar notificaciones</button>;
   return (
     <>

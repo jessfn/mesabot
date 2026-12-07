@@ -1,4 +1,4 @@
-# MesaBot
+# Mesa de Servicio
 
 Mesa de servicio con chatbot que funciona sin internet.
 

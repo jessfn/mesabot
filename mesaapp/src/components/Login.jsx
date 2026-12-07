@@ -29,7 +29,7 @@ export default function Login() {
   return (
     <div className="login">
       <form onSubmit={entrar}>
-        <h1><Bot /> MesaBot</h1>
+        <h1><Bot /> Mesa de Servicio</h1>
         <span className="mut">La primera vez necesitas internet. Después el asistente funciona sin señal.</span>
         <input id="correo" name="correo" type="email" placeholder="Correo" aria-label="Correo" autoComplete="username" required />
         <input id="clave" name="clave" type="password" placeholder="Contraseña" aria-label="Contraseña" autoComplete="current-password" required />

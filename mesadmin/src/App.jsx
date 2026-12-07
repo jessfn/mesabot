@@ -87,7 +87,7 @@ function Panel({ s, salir }) {
     if (nuevo) setLlegada(nuevo);
     conocidos.current = new Set(mios.map((t) => t.id));
   }, [tickets]);
-  useEffect(() => { document.title = `${enCola ? `(${enCola}) ` : ''}MesaBot · Panel`; }, [enCola]);
+  useEffect(() => { document.title = `${enCola ? `(${enCola}) ` : ''}Mesa de Servicio · Panel`; }, [enCola]);
   const insignia = { tickets: enCola, visitas: tickets.filter((t) => t.visita && t.nivel === 2 && estaAbierto(t.estado)).length };
   const actual = vistas.find((v) => v[0] === vista) ?? vistas[0];
   const Icono = actual[3];
@@ -97,7 +97,7 @@ function Panel({ s, salir }) {
   return (
     <div className="panel">
       <nav>
-        <strong><Headset />MesaBot</strong>
+        <strong><Headset />Mesa de Servicio</strong>
         {vistas.map(([id, nombre, , Icono]) => (
           <button key={id} className={actual[0] === id ? 'activo' : ''} onClick={() => ir(id)}>
             <Icono />{nombre}{insignia[id] > 0 && <em>{insignia[id]}</em>}

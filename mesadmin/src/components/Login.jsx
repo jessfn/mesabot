@@ -16,7 +16,7 @@ export default function Login({ alEntrar }) {
   return (
     <div className="login">
       <form onSubmit={entrar}>
-        <h1><LayoutDashboard /> Panel MesaBot</h1>
+        <h1><LayoutDashboard /> Panel · Mesa de Servicio</h1>
         <input id="correo" name="correo" type="email" placeholder="Correo" aria-label="Correo" autoComplete="username" required />
         <input id="clave" name="clave" type="password" placeholder="Contraseña" aria-label="Contraseña" autoComplete="current-password" required />
         {error && <div className="error" role="alert">{error}</div>}
