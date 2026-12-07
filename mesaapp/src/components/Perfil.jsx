@@ -11,7 +11,8 @@ export default function Perfil({ usuario, tickets, enLinea, pendientes, instalar
     ['Resueltas', tickets.filter((t) => t.estado === 'finalizado').length, 'historial']
   ];
   return (
-    <div className="lista perfil">
+    <div className="perfil">
+      {/* La portada queda fuera de la zona que se desplaza: así ni el rebote del scroll la despega. */}
       <section className="portada">
         <span className="iniciales" aria-hidden="true">{iniciales}</span>
         <h2>{usuario.nombre}</h2>
@@ -24,6 +25,7 @@ export default function Perfil({ usuario, tickets, enLinea, pendientes, instalar
         ))}
       </div>
 
+      <div className="lista">
       <h3>Mi cuenta</h3>
       <div className="grupo-filas">
         <div className="renglon"><i><Mail size={17} /></i><div><small>Correo</small><span>{usuario.correo}</span></div></div>
@@ -47,6 +49,7 @@ export default function Perfil({ usuario, tickets, enLinea, pendientes, instalar
 
       <button className="salir" onClick={salir}><LogOut size={17} />Cerrar sesión</button>
       <p className="firma">Mesa de Servicio</p>
+      </div>
     </div>
   );
 }
