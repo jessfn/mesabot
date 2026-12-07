@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { FileDown, FileText, Paperclip, SendHorizontal, X } from 'lucide-react';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { Check, FileDown, FileText, Paperclip, SendHorizontal, X } from 'lucide-react';
 import { EN_ATENCION, ESTADOS, NIVELES, accionesPara, estaAbierto, porMarcar, puedeAtender } from '@mesabot/shared';
 import { api, bajarBlob, guardarComo, subir } from '../lib/api.js';
 import { fecha } from '../lib/formato.js';
@@ -23,6 +23,10 @@ function Adjunto({ m, onError }) {
   );
 }
 
+const dia = (v) => new Date(v).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
+const hora = (v) => new Date(v).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+const iniciales = (n = '') => n.split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
+
 const RAPIDAS = ['Hola, ya estoy revisando tu caso.', '¿Me compartes una foto del error, por favor?', '¿Puedes reiniciar el equipo y decirme si continúa?'];
 
 export default function Detalle({ id, equipo, rol, revision, alCerrar, escribiendo, avisarEscribiendo }) {
@@ -33,7 +37,8 @@ export default function Detalle({ id, equipo, rol, revision, alCerrar, escribien
   const [nota, setNota] = useState({ motivo: '', intentado: '', decision: '', a: '' });
   const [cierre, setCierre] = useState({ diagnostico: '', solucion: '' });
   const [error, setError] = useState('');
-  const fin = useRef(null);
+  const [pestana, setPestana] = useState('chat'); // solo se usa en pantallas angostas
+  const lista = useRef(null);
   const teclea = escribiendo?.ticketId === id ? escribiendo : null;
 
   const cargar = () => api(`/tickets/${id}`).then(setD).catch((e) => setError(e.message));
@@ -49,7 +54,13 @@ export default function Detalle({ id, equipo, rol, revision, alCerrar, escribien
     if (!d || !aLaVista || d.ticket.id !== id || !puedeAtender(rol, d.ticket.nivel)) return;
     for (const [ticket, ids] of porMarcar(d.mensajes, ['usuario'])) api(`/tickets/${ticket}/leido`, { ids: ids.slice(0, 500) }).catch(() => {});
   }, [d, aLaVista]);
-  useEffect(() => { fin.current?.scrollIntoView({ block: 'nearest' }); }, [d?.mensajes.length, !!teclea]);
+  // Se mueve solo la lista de mensajes, nunca la ventana completa.
+  useEffect(() => { if (lista.current) lista.current.scrollTop = lista.current.scrollHeight; }, [d?.mensajes.length, !!teclea, pestana]);
+  useEffect(() => {
+    const tecla = (e) => e.key === 'Escape' && alCerrar();
+    document.addEventListener('keydown', tecla);
+    return () => document.removeEventListener('keydown', tecla);
+  }, []);
 
   async function intentar(fn) {
     setError('');
@@ -89,57 +100,80 @@ export default function Detalle({ id, equipo, rol, revision, alCerrar, escribien
   const atiendo = !!t && puedeAtender(rol, t.nivel);
   const delNivel = (n) => equipo.filter((u) => u.nivel === n);
   const opciones = (n) => delNivel(n).map((u) => <option key={u.id} value={u.id} disabled={!sePuedeAsignar(u)}>{opcion(u)}</option>);
+  const datos = t && [
+    ['Solicitante', t.usuario], ['Área', t.area], ['Correo', t.correo, true], ['Categoría', t.categoria],
+    ['Atiende', t.resuelto_por_bot ? 'Asistente virtual' : t.asignado ?? 'Sin asignar'], ['Reportado', fecha(t.creado)],
+    t.visita && ['Visita en sitio', fecha(t.visita)], t.cerrado && ['Cerrado', fecha(t.cerrado)],
+    t.calificacion && ['Calificación', `${t.calificacion} de 5`],
+    t.diagnostico && ['Diagnóstico', t.diagnostico, true], t.solucion && ['Trabajo realizado', t.solucion, true],
+    t.decision && ['Decisión de Subdirección', t.decision, true]
+  ].filter(Boolean);
+
   return (
     <div className="velo" onClick={alCerrar}>
-      <div className="detalle" role="dialog" aria-modal="true" aria-label="Detalle del ticket" onClick={(e) => e.stopPropagation()}>
-        <div className="encabezado">
-          <div><b>{t?.folio ?? 'Cargando…'}</b>{t && <span className="mut"> · {t.usuario} · {t.area} · {t.categoria}</span>}</div>
-          <button className="btn" onClick={alCerrar} aria-label="Cerrar"><X size={18} /></button>
-        </div>
-        {error && <div className="error" role="alert">{error}</div>}
-        {t && (
-          <div className="cuerpo">
-            <div className="conversacion">
-              <div className="mensajes">
-                {d.mensajes.map((m) => (
-                  <div key={m.id} className={`msg ${m.autor}`}>
-                    {m.autor !== 'sistema' && <b>{m.nombre ?? (m.autor === 'bot' ? 'Bot' : t.usuario)}</b>}
-                    {m.archivo_id ? <Adjunto m={m} onError={setError} /> : <span>{m.texto}</span>}
-                    {m.autor !== 'sistema' && (
-                      <time>{new Date(m.creado).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}
-                        {(m.autor === 'agente' || m.autor === 'tecnico') && <Palomitas m={m} />}
-                      </time>
-                    )}
-                  </div>
+      <div className="tk" role="dialog" aria-modal="true" aria-label="Detalle del ticket" onClick={(e) => e.stopPropagation()}>
+        <header className="tk-cab">
+          <span className="tk-avatar" aria-hidden="true">{iniciales(t?.usuario)}</span>
+          <div className="tk-titulo">
+            <h2>{t ? `${t.folio} · ${t.categoria}` : 'Cargando…'}</h2>
+            {t && <p>{t.usuario} · {t.area}</p>}
+          </div>
+          {t && (
+            <div className="tk-pills">
+              <span className={`pill ${ESTADOS[t.estado].tono}`}>{ESTADOS[t.estado].etiqueta}</span>
+              <span className={`pill ${t.prioridad === 'alta' || t.prioridad === 'critica' ? 'warn' : 'mut'}`}>Prioridad {t.prioridad}</span>
+            </div>
+          )}
+          <button className="tk-cerrar" onClick={alCerrar} aria-label="Cerrar"><X size={17} /></button>
+        </header>
+        {error && <div className="error tk-error" role="alert">{error}</div>}
+        {t && <>
+          <ol className="tk-niveles" aria-label="Nivel de atención">
+            {[1, 2, 3].map((n) => (
+              <li key={n} className={n === t.nivel ? 'actual' : n <= t.nivel_max ? 'paso-por' : ''} aria-current={n === t.nivel ? 'step' : undefined}>
+                <b>{n < t.nivel ? <Check size={13} /> : n}</b><span>{NIVELES[n]}</span>
+              </li>
+            ))}
+          </ol>
+          <div className="tk-pestanas" role="tablist">
+            <button role="tab" aria-selected={pestana === 'chat'} onClick={() => setPestana('chat')}>Conversación</button>
+            <button role="tab" aria-selected={pestana === 'datos'} onClick={() => setPestana('datos')}>Detalles y acciones</button>
+          </div>
+          <div className={`tk-cuerpo ver-${pestana}`}>
+            <section className="tk-chat" aria-label="Conversación">
+              <div className="mensajes" ref={lista}>
+                {d.mensajes.map((m, i) => (
+                  <Fragment key={m.id}>
+                    {(i === 0 || dia(m.creado) !== dia(d.mensajes[i - 1].creado)) && <div className="tk-dia">{dia(m.creado)}</div>}
+                    <div className={`msg ${m.autor}`}>
+                      {m.autor !== 'sistema' && <b>{m.nombre ?? (m.autor === 'bot' ? 'Asistente virtual' : t.usuario)}</b>}
+                      {m.archivo_id ? <Adjunto m={m} onError={setError} /> : <span>{m.texto}</span>}
+                      {m.autor !== 'sistema' && <time>{hora(m.creado)}{(m.autor === 'agente' || m.autor === 'tecnico') && <Palomitas m={m} />}</time>}
+                    </div>
+                  </Fragment>
                 ))}
                 {teclea && <div className="msg escribe" aria-label={`${teclea.nombre} está escribiendo`}><i /><i /><i /></div>}
-                <div ref={fin} />
               </div>
               {estaAbierto(t.estado) && !atiendo && <div className="consulta">El caso está en {NIVELES[t.nivel]}. Puedes consultarlo, pero no responder.</div>}
-              {estaAbierto(t.estado) && atiendo && <>
-                {teclea && <small className="mut">{teclea.nombre} está escribiendo…</small>}
-                <div className="rapidas">{RAPIDAS.map((r) => <button key={r} onClick={() => setTexto(r)}>{r}</button>)}</div>
-                <form onSubmit={responder}>
-                  <label className="btn clip" aria-label="Adjuntar archivo"><Paperclip size={18} /><input type="file" accept=".jpg,.jpeg,.png,.webp,.pdf,.txt,.csv,.docx,.xlsx" onChange={adjuntar} /></label>
-                  <input id="respuesta" aria-label="Respuesta" placeholder="Responder al usuario" value={texto} maxLength={2000} onChange={(e) => { setTexto(e.target.value); avisarEscribiendo(id); }} />
-                  <button className="btn p" aria-label="Enviar" disabled={!texto.trim()}><SendHorizontal size={18} /></button>
-                </form>
-              </>}
-            </div>
-            <aside>
-              <span className={`pill ${ESTADOS[t.estado].tono}`}>{ESTADOS[t.estado].etiqueta}</span>
-              <dl>
-                <dt>Nivel</dt><dd>{t.nivel} · {NIVELES[t.nivel]}</dd>
-                <dt>Prioridad</dt><dd>{t.prioridad}</dd>
-                <dt>Atiende</dt><dd>{t.resuelto_por_bot ? 'Asistente virtual' : t.asignado ?? 'Sin asignar'}</dd>
-                <dt>Reportado</dt><dd>{fecha(t.creado)}</dd>
-                {t.visita && <><dt>Visita</dt><dd>{fecha(t.visita)}</dd></>}
-                {t.cerrado && <><dt>Cerrado</dt><dd>{fecha(t.cerrado)}</dd></>}
-                {t.decision && <><dt>Decisión de Subdirección</dt><dd>{t.decision}</dd></>}
-                {t.solucion && <><dt>Trabajo realizado</dt><dd>{t.solucion}</dd></>}
-                {t.calificacion && <><dt>Calificación</dt><dd>{t.calificacion} / 5</dd></>}
-              </dl>
-              {t.estado === 'finalizado' && <button className="btn p" onClick={() => intentar(async () => guardarComo(await bajarBlob(`/tickets/${id}/pdf`), `${t.folio}.pdf`))}><FileDown size={16} />Descargar reporte PDF</button>}
+              {estaAbierto(t.estado) && atiendo && (
+                <div className="tk-redactar">
+                  {teclea && <small className="mut">{teclea.nombre} está escribiendo…</small>}
+                  <div className="tk-rapidas">{RAPIDAS.map((r) => <button key={r} onClick={() => setTexto(r)} title={r}>{r}</button>)}</div>
+                  <form onSubmit={responder}>
+                    <label className="btn clip" aria-label="Adjuntar archivo"><Paperclip size={18} /><input type="file" accept=".jpg,.jpeg,.png,.webp,.pdf,.txt,.csv,.docx,.xlsx" onChange={adjuntar} /></label>
+                    <textarea id="respuesta" aria-label="Respuesta" placeholder="Responder al usuario" rows={1} value={texto} maxLength={2000}
+                      onChange={(e) => { setTexto(e.target.value); avisarEscribiendo(id); }}
+                      onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (texto.trim()) e.target.form.requestSubmit(); } }} />
+                    <button className="btn p" aria-label="Enviar" disabled={!texto.trim()}><SendHorizontal size={18} /></button>
+                  </form>
+                </div>
+              )}
+            </section>
+            <div className="tk-lado">
+              {(acciones.length > 0 || t.estado === 'finalizado' || (atiendo && EN_ATENCION.includes(t.estado))) && (
+                <section className="tk-bloque">
+                  <h4>Acciones</h4>
+                  {t.estado === 'finalizado' && <button className="btn p" onClick={() => intentar(async () => guardarComo(await bajarBlob(`/tickets/${id}/pdf`), `${t.folio}.pdf`))}><FileDown size={16} />Descargar reporte PDF</button>}
               {acciones.map((a) => {
                 if (a.id === 'programar_visita') return (
                   <div key={a.id} className="grupo">
@@ -181,17 +215,32 @@ export default function Detalle({ id, equipo, rol, revision, alCerrar, escribien
                   {opciones(t.nivel)}
                 </select>
               )}
-              {d.escalamientos.length > 0 && <>
-                <h4>Niveles</h4>
-                <ol>{d.escalamientos.map((e, i) => (
-                  <li key={i}><b>N{e.de} → N{e.a}</b> {e.motivo}{e.intentado && <><br />Se intentó: {e.intentado}</>}<br /><small className="mut">{e.actor} · {fecha(e.creado)}</small></li>
-                ))}</ol>
-              </>}
-              <h4>Historial</h4>
-              <ol>{d.historial.map((h, i) => <li key={i}>{ESTADOS[h.estado].etiqueta}<br /><small className="mut">{h.actor} · {fecha(h.creado)}</small></li>)}</ol>
-            </aside>
+                </section>
+              )}
+              <section className="tk-bloque">
+                <h4>Información</h4>
+                <dl>{datos.map(([k, v, ancho]) => <div key={k} className={ancho ? 'ancho' : ''}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+              </section>
+              {d.escalamientos.length > 0 && (
+                <section className="tk-bloque">
+                  <h4>Escalamientos</h4>
+                  <ol className="tk-linea">{d.escalamientos.map((e, i) => (
+                    <li key={i}>
+                      <b>{NIVELES[e.de]} → {NIVELES[e.a]}</b>
+                      <span>{e.motivo}</span>
+                      {e.intentado && <span>Se intentó: {e.intentado}</span>}
+                      <small>{e.actor} · {fecha(e.creado)}</small>
+                    </li>
+                  ))}</ol>
+                </section>
+              )}
+              <section className="tk-bloque">
+                <h4>Historial</h4>
+                <ol className="tk-linea">{d.historial.map((h, i) => <li key={i}><b>{ESTADOS[h.estado].etiqueta}</b><small>{h.actor} · {fecha(h.creado)}</small></li>)}</ol>
+              </section>
+            </div>
           </div>
-        )}
+        </>}
       </div>
     </div>
   );
