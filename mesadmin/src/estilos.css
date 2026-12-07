@@ -222,3 +222,6 @@ nav .salir svg{width:17px;height:17px;filter:drop-shadow(0 1px 2px #0006)}
 }
 /* En ventanas bajas se prioriza la conversación */
 @media(max-height:560px){.tk{height:100dvh}.tk-niveles,.tk-rapidas{display:none}.tk-cab{padding:6px 12px}}
+.tk-espera{display:flex;gap:9px;align-items:flex-start;margin:8px 12px 0;padding:8px 11px;border-radius:10px;background:var(--warns);color:var(--warn);font-size:12px}
+.tk-espera svg{flex-shrink:0;margin-top:2px}.tk-espera div{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.tk-bloque .tk-rapidas{flex-wrap:wrap;overflow:visible}.tk-bloque .tk-rapidas button{flex-shrink:1;white-space:normal;text-align:left}

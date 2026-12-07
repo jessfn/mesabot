@@ -63,3 +63,7 @@ CREATE TABLE IF NOT EXISTS escalamientos(
 -- Versión 7: reparto de casos
 ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS disponible BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS ultima_asignacion BIGINT NOT NULL DEFAULT 0;
+
+-- Versión 8: pedir información
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS pregunta TEXT;
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS respondio BIGINT;

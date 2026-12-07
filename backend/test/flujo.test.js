@@ -236,3 +236,31 @@ test('reparto: al menos cargado, con tope, y se mueve si alguien se ausenta', as
   assert.equal((await pedir(`/tickets/${suyo.id}/asignar`, beto, { a: idAna })).status, 200);
   sockets.forEach((s) => s.close());
 });
+
+test('pedir información: exige pregunta y la respuesta (texto o archivo) devuelve el caso', async () => {
+  const [usuario, agente] = await Promise.all(['usuario', 'agente'].map(entrar));
+  const id = randomUUID();
+  await pedir('/mi/sync', usuario, { tickets: [{ id, categoria: 'Correo', estado: 'en_cola', creado: Date.now() }], mensajes: [] });
+  const accion = async (a, extra) => (await pedir(`/tickets/${id}/accion`, agente, { accion: a, ...extra })).status;
+  const ver = async () => (await pedir(`/tickets/${id}`, agente)).data;
+  await accion('tomar');
+  assert.equal(await accion('pedir_info'), 400);
+  assert.equal(await accion('pedir_info', { pregunta: '¿Qué error aparece?' }), 200);
+  let d = await ver();
+  assert.deepEqual([d.ticket.estado, d.ticket.pregunta], ['esperando_usuario', '¿Qué error aparece?']);
+  assert.ok(d.mensajes.some((m) => m.autor === 'agente' && m.texto === '¿Qué error aparece?'), 'la pregunta llega al chat');
+
+  await pedir('/mi/sync', usuario, { tickets: [], mensajes: [{ id: randomUUID(), ticket_id: id, autor: 'usuario', texto: 'Error 500' }] });
+  d = await ver();
+  assert.equal(d.ticket.estado, 'en_revision');
+  assert.equal(d.ticket.pregunta, null);
+  assert.ok(d.ticket.respondio);
+  await pedir(`/tickets/${id}/mensajes`, agente, { texto: 'Gracias' });
+  assert.equal((await ver()).ticket.respondio, null);
+
+  await accion('pedir_info', { pregunta: 'Manda una foto, por favor' });
+  const r = await fetch(`${base}/tickets/${id}/archivos?id=${randomUUID()}&mensaje=${randomUUID()}&nombre=foto.txt`,
+    { method: 'POST', headers: { authorization: `Bearer ${usuario}`, 'content-type': 'application/octet-stream' }, body: 'x' });
+  assert.equal(r.status, 200);
+  assert.equal((await ver()).ticket.estado, 'en_revision', 'un archivo también cuenta como respuesta');
+});

@@ -1,8 +1,8 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { Check, FileDown, FileText, Paperclip, SendHorizontal, X } from 'lucide-react';
+import { Check, Clock, FileDown, FileText, Paperclip, SendHorizontal, X } from 'lucide-react';
 import { EN_ATENCION, ESTADOS, NIVELES, accionesPara, estaAbierto, porMarcar, puedeAtender } from '@mesabot/shared';
 import { api, bajarBlob, guardarComo, subir } from '../lib/api.js';
-import { fecha } from '../lib/formato.js';
+import { duracion, fecha } from '../lib/formato.js';
 import Palomitas from './Palomitas.jsx';
 import { opcion, sePuedeAsignar } from '../lib/equipo.js';
 
@@ -25,6 +25,7 @@ function Adjunto({ m, onError }) {
 
 const dia = (v) => new Date(v).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
 const hora = (v) => new Date(v).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+const PREGUNTAS = ['¿Me compartes una foto del error?', '¿Desde cuándo ocurre?', '¿Qué mensaje aparece en la pantalla?', '¿En qué oficina o lugar está el equipo?'];
 const iniciales = (n = '') => n.split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
 
 const RAPIDAS = ['Hola, ya estoy revisando tu caso.', '¿Me compartes una foto del error, por favor?', '¿Puedes reiniciar el equipo y decirme si continúa?'];
@@ -34,7 +35,7 @@ export default function Detalle({ id, equipo, rol, revision, alCerrar, escribien
   const [texto, setTexto] = useState('');
   const [visita, setVisita] = useState('');
   const [formulario, setFormulario] = useState(null);
-  const [nota, setNota] = useState({ motivo: '', intentado: '', decision: '', a: '' });
+  const [nota, setNota] = useState({ motivo: '', intentado: '', decision: '', pregunta: '', a: '' });
   const [cierre, setCierre] = useState({ diagnostico: '', solucion: '' });
   const [error, setError] = useState('');
   const [pestana, setPestana] = useState('chat'); // solo se usa en pantallas angostas
@@ -88,7 +89,7 @@ export default function Detalle({ id, equipo, rol, revision, alCerrar, escribien
     e.preventDefault();
     if (await hacer('accion', { accion: formulario, ...nota })) {
       setFormulario(null);
-      setNota({ motivo: '', intentado: '', decision: '', a: '' });
+      setNota({ motivo: '', intentado: '', decision: '', pregunta: '', a: '' });
     }
   }
   const area = (campo, etiqueta) => (
@@ -155,6 +156,12 @@ export default function Detalle({ id, equipo, rol, revision, alCerrar, escribien
                 {teclea && <div className="msg escribe" aria-label={`${teclea.nombre} está escribiendo`}><i /><i /><i /></div>}
               </div>
               {estaAbierto(t.estado) && !atiendo && <div className="consulta">El caso está en {NIVELES[t.nivel]}. Puedes consultarlo, pero no responder.</div>}
+              {t.estado === 'esperando_usuario' && (
+                <div className="tk-espera" role="status">
+                  <Clock size={16} />
+                  <div><b>Esperando respuesta · {duracion(Date.now() - t.actualizado)}</b><span>{t.pregunta}</span></div>
+                </div>
+              )}
               {estaAbierto(t.estado) && atiendo && (
                 <div className="tk-redactar">
                   {teclea && <small className="mut">{teclea.nombre} está escribiendo…</small>}
@@ -181,6 +188,16 @@ export default function Detalle({ id, equipo, rol, revision, alCerrar, escribien
                     <button className="btn" disabled={!visita} onClick={() => hacer('accion', { accion: a.id, visita: new Date(visita).toISOString() })}>{a.texto}</button>
                   </div>
                 );
+                if (a.id === 'pedir_info') return formulario === a.id ? (
+                  <form key={a.id} className="grupo paso" onSubmit={anotar}>
+                    <b>¿Qué necesitas saber?</b>
+                    <div className="tk-rapidas">{PREGUNTAS.map((p) => <button type="button" key={p} onClick={() => setNota((n) => ({ ...n, pregunta: p }))}>{p}</button>)}</div>
+                    <textarea aria-label="Pregunta para el usuario" placeholder="Escribe tu pregunta" rows={3} required autoFocus minLength={5} maxLength={500} value={nota.pregunta} onChange={(e) => setNota({ ...nota, pregunta: e.target.value })} />
+                    <small className="mut">Se envía al chat y le llega una notificación.</small>
+                    <button className="btn p">Enviar pregunta</button>
+                    <button type="button" className="btn" onClick={() => setFormulario(null)}>Cancelar</button>
+                  </form>
+                ) : <button key={a.id} className="btn p" onClick={() => { setFormulario(a.id); setPestana('datos'); }}>{a.texto}</button>;
                 if (a.salto || a.id === 'decidir') {
                   const titulo = a.salto ? `${a.texto} a ${NIVELES[t.nivel + a.salto]}` : a.texto;
                   return formulario === a.id ? (

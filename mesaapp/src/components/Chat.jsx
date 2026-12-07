@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bot, CheckCircle2, LifeBuoy, Paperclip, SendHorizontal, Star, X } from 'lucide-react';
+import { Bot, Camera, CheckCircle2, HelpCircle, LifeBuoy, Paperclip, PenLine, SendHorizontal, Star, X } from 'lucide-react';
 import Burbujas from './Burbujas.jsx';
 import Opciones from './Opciones.jsx';
 import { ACEPTA, adjuntar } from '../lib/archivos.js';
@@ -28,6 +28,9 @@ export default function Chat({ tickets, mensajes, enLinea, elegido, setElegido, 
   const ticket = abiertos.find((t) => t.id === elegido) ?? abiertos.at(-1);
   const enBot = ticket?.estado === 'diagnostico';
   const enEspera = esperandoAgente(ticket, mensajes);
+  // Hay una pregunta sin contestar (si la respuesta ya está guardada para enviarse, no se insiste).
+  const teToca = ticket?.estado === 'esperando_usuario' && !mensajes.some((m) => m.ticket_id === ticket.id && m.autor === 'usuario' && m.pendiente);
+  const campo = useRef(null);
   const teclea = escribiendo && escribiendo.ticketId === ticket?.id ? escribiendo.nombre : null;
   const porCalificar = [...tickets].reverse().find((t) => t.estado === 'finalizado' && t.folio && !t.resuelto_por_bot && !t.calificacion);
 
@@ -77,7 +80,7 @@ export default function Chat({ tickets, mensajes, enLinea, elegido, setElegido, 
     return () => { observador.disconnect(); zona.style.removeProperty('--barra'); };
   }, []);
 
-  useEffect(() => { fin.current?.scrollIntoView({ block: 'end' }); }, [visibles.length, ticket?.estado, !!escribiendo, aviso?.id, enEspera]);
+  useEffect(() => { fin.current?.scrollIntoView({ block: 'end' }); }, [visibles.length, ticket?.estado, !!escribiendo, aviso?.id, enEspera, teToca]);
 
   async function elegirArchivo(e) {
     const archivo = e.target.files[0];
@@ -206,10 +209,20 @@ export default function Chat({ tickets, mensajes, enLinea, elegido, setElegido, 
         {enBot && <Opciones opciones={opcionesDeNodo(ticket.arbol, ticket.nodo)} alElegir={(o) => (o.accion === 'escalar' ? pedirAgente() : elegir(ticket, o))} />}
         {ticket?.estado === 'por_confirmar' && <button className="btn p" disabled={!enLinea} onClick={() => preguntarResuelto(ticket)}>Confirmar solución</button>}
         {ticket?.estado === 'en_cola' && !(ticket.nivel_max > 1) && <button className="btn peligro" disabled={!enLinea} onClick={() => setPopup({ titulo: '¿Cancelar el ticket?', acciones: [{ texto: 'Sí, cancelar', principal: true, hacer: () => accion(ticket, 'cancelar') }, { texto: 'No' }] })}>Cancelar ticket</button>}
+        {teToca && (
+          <div className="pregunta" role="status">
+            <HelpCircle size={20} />
+            <div><b>Necesitan un dato tuyo</b><span>{ticket.pregunta ?? 'Revisa el último mensaje y contesta.'}</span></div>
+            <div className="opc">
+              <button type="button" onClick={() => campo.current?.focus()}><PenLine size={14} />Escribir</button>
+              <label><Camera size={14} />Enviar foto<input type="file" accept={ACEPTA} onChange={elegirArchivo} /></label>
+            </div>
+          </div>
+        )}
         {ticket && !enBot && !enEspera && (
           <form onSubmit={enviarTexto}>
             <label className="btn clip" aria-label="Adjuntar archivo o foto"><Paperclip size={18} /><input type="file" accept={ACEPTA} onChange={elegirArchivo} /></label>
-            <input id="mensaje" aria-label="Mensaje" placeholder={enLinea ? 'Escribe un mensaje' : 'Se enviará al volver la señal'} value={borrador} maxLength={2000} onChange={(e) => { setBorrador(e.target.value); avisarEscribiendo(ticket.id); }} />
+            <input ref={campo} id="mensaje" aria-label="Mensaje" placeholder={!enLinea ? 'Se enviará al volver la señal' : teToca ? 'Escribe tu respuesta' : 'Escribe un mensaje'} value={borrador} maxLength={2000} onChange={(e) => { setBorrador(e.target.value); avisarEscribiendo(ticket.id); }} />
             <button className="btn p" aria-label="Enviar" disabled={!borrador.trim()}><SendHorizontal size={18} /></button>
           </form>
         )}
