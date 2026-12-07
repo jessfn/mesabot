@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Bot, Download, LogOut, MessageCircle, Ticket, User, WifiOff } from 'lucide-react';
+import { Bot, Download, MessageCircle, Ticket, User, WifiOff } from 'lucide-react';
 import Chat from './components/Chat.jsx';
 import MisTickets from './components/MisTickets.jsx';
 import Login from './components/Login.jsx';
 import Popup from './components/Popup.jsx';
 import Avisos from './components/Avisos.jsx';
+import Perfil from './components/Perfil.jsx';
 import { desuscribir, suscribir } from './lib/push.js';
 import { api } from './lib/api.js';
 import { borrarDatos, db } from './lib/db.js';
@@ -79,14 +80,8 @@ function Principal({ sesion }) {
 
       {(vista === 'tickets' || vista === 'historial') && <MisTickets key={vista} inicial={vista === 'historial' ? 'historial' : 'curso'} tickets={tickets} mensajes={mensajes} abrir={(id) => { setElegido(id); setVista('chat'); }} />}
 
-      {vista === 'perfil' && (
-        <div className="lista">
-          <h2>{sesion.usuario.nombre}</h2>
-          <p className="mut">{sesion.usuario.correo}<br />{sesion.usuario.area}</p>
-          <Avisos enLinea={enLinea} />
-          <button className="btn peligro" onClick={() => setSaliendo(true)}><LogOut size={18} />Cerrar sesión</button>
-        </div>
-      )}
+      {vista === 'perfil' && <Perfil usuario={sesion.usuario} tickets={tickets} enLinea={enLinea} pendientes={mensajes.filter((m) => m.pendiente && !tickets.some((t) => t.id === m.ticket_id && t.estado === 'diagnostico')).length} instalar={instalar}
+        verTickets={(p) => setVista(p === 'historial' ? 'historial' : 'tickets')} salir={() => setSaliendo(true)} />}
 
       <nav>
         {tabs.map(([id, texto, Icono]) => (
