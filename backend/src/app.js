@@ -23,7 +23,7 @@ export async function crearApp(rutaDb, { origen = process.env.CORS_ORIGIN, carpe
 
   io.use(async (socket, next) => {
     const u = await auth.usuarioDeToken(socket.handshake.auth?.token).catch(() => null);
-    if (!u) return next(new Error('sin sesión'));
+    if (!u || u.cambiar_clave) return next(new Error('sin sesión'));
     socket.data.usuario = u;
     socket.join([u.rol === 'usuario' ? `u:${u.id}` : 'staff', `id:${u.id}`]);
     next();
@@ -43,7 +43,7 @@ export async function crearApp(rutaDb, { origen = process.env.CORS_ORIGIN, carpe
   const avisarEquipo = () => io.to('staff').emit('equipo');
   const tickets = crearServicioTickets(db, avisar, notificar, reparto);
   const vacunas = crearServicioVacunas(db, tickets, () => { avisarBot(); avisarEquipo(); });
-  const admin = crearServicioAdmin(db, (id) => io.in(`id:${id}`).disconnectSockets(true));
+  const admin = crearServicioAdmin(db, (id) => io.in(`id:${id}`).disconnectSockets(true), tickets.liberar);
   const almacen = crearAlmacen(carpeta || process.env.ARCHIVOS || mkdtempSync(join(tmpdir(), 'mesabot-')));
 
   io.on('connection', (socket) => {

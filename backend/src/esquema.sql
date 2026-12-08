@@ -83,3 +83,11 @@ CREATE TABLE IF NOT EXISTS vacunas(
 CREATE TABLE IF NOT EXISTS vacuna_usos(
   vacuna_id INTEGER NOT NULL REFERENCES vacunas(id), caso TEXT NOT NULL, usuario_id INTEGER NOT NULL REFERENCES usuarios(id),
   funciono BOOLEAN NOT NULL, creado BIGINT NOT NULL, PRIMARY KEY (vacuna_id, caso));
+
+-- Versión 11: ficha completa de cada cuenta, contraseña temporal y bitácora
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS telefono TEXT;
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS cargo TEXT;
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS cambiar_clave BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE TABLE IF NOT EXISTS bitacora(
+  id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY, actor_id INTEGER NOT NULL REFERENCES usuarios(id),
+  usuario_id INTEGER NOT NULL REFERENCES usuarios(id), detalle TEXT NOT NULL, creado BIGINT NOT NULL);

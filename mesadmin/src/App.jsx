@@ -13,6 +13,7 @@ import Ajustes from './components/Ajustes.jsx';
 import Detalle from './components/Detalle.jsx';
 import EditorBot from './components/EditorBot.jsx';
 import Vacunas from './components/Vacunas.jsx';
+import NuevaClave from './components/NuevaClave.jsx';
 import { API, api, sesion } from './lib/api.js';
 
 const ROLES = { agente: 'Mesa de ayuda · N1', tecnico: 'Soporte técnico · N2', subdirector: 'Subdirección · N3', admin: 'Administrador' };
@@ -24,7 +25,7 @@ const VISTAS = [
   ['visitas', 'Visitas', 'Soporte en sitio', CalendarClock, ['agente', 'tecnico', 'admin']],
   ['historial', 'Historial', 'Tickets cerrados y reportes PDF', Archive, ['agente', 'tecnico', 'subdirector', 'admin']],
   ['vacunas', 'Vacunas', 'Soluciones que el asistente aplica solo', ShieldCheck, ['agente', 'tecnico', 'subdirector', 'admin']],
-  ['usuarios', 'Usuarios', 'Cuentas y permisos', Users, ['admin']],
+  ['usuarios', 'Usuarios y permisos', 'Cuentas, niveles de atención y accesos', Users, ['admin']],
   ['bot', 'Chatbot', 'Preguntas y soluciones del asistente', Bot, ['admin']],
   ['ajustes', 'Configuración', 'Logotipos de los reportes', Settings, ['admin']]
 ];
@@ -33,6 +34,15 @@ export default function App() {
   const [s, setS] = useState(sesion.leer);
   const salir = () => { sesion.borrar(); setS(null); };
   if (!s) return <Login alEntrar={(n) => { sesion.guardar(n); setS(n); }} />;
+  if (s.usuario.cambiar_clave) {
+    const guardar = async (nueva) => {
+      await api('/auth/clave', { nueva });
+      const n = { ...s, usuario: { ...s.usuario, cambiar_clave: false } };
+      sesion.guardar(n);
+      setS(n);
+    };
+    return <NuevaClave nombre={s.usuario.nombre} guardar={guardar} salir={() => { api('/auth/salir', {}).catch(() => {}); salir(); }} />;
+  }
   return <Panel s={s} salir={salir} />;
 }
 
@@ -132,7 +142,7 @@ function Panel({ s, salir }) {
         {actual[0] === 'visitas' && <Visitas tickets={tickets} alAbrir={setAbierto} />}
         {actual[0] === 'historial' && <Historial tickets={tickets} alAbrir={setAbierto} />}
         {actual[0] === 'vacunas' && <Vacunas rol={s.usuario.rol} cambios={cambiosVacunas} alAbrir={setAbierto} />}
-        {actual[0] === 'usuarios' && <Usuarios />}
+        {actual[0] === 'usuarios' && <Usuarios yo={s.usuario.id} />}
         {actual[0] === 'bot' && <EditorBot />}
         {actual[0] === 'ajustes' && <Ajustes />}
         </div>

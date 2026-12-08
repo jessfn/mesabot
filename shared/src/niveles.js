@@ -11,3 +11,5 @@ export const EN_ATENCION = ['en_cola', 'en_revision', 'esperando_usuario', 'visi
 
 // Publicar una solución para todos requiere visto bueno.
 export const apruebaVacunas = (rol) => rol === 'subdirector' || rol === 'admin';
+
+export const ROLES_NOMBRE = { usuario: 'Usuario de la app', agente: 'Nivel 1 · Mesa de ayuda', tecnico: 'Nivel 2 · Soporte técnico', subdirector: 'Nivel 3 · Subdirección', admin: 'Administrador' };

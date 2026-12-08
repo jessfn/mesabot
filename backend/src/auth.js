@@ -13,7 +13,7 @@ function claveCorrecta(clave, guardada) {
   return timingSafeEqual(scryptSync(clave, Buffer.from(sal, 'hex'), 32), Buffer.from(hash, 'hex'));
 }
 
-const publico = ({ id, nombre, correo, rol, area }) => ({ id, nombre, correo, rol, area });
+const publico = ({ id, nombre, correo, rol, area, cambiar_clave }) => ({ id, nombre, correo, rol, area, cambiar_clave });
 
 export function crearAuth(db) {
   const fallos = new Map(); // freno simple contra intentos repetidos
@@ -43,15 +43,34 @@ export function crearAuth(db) {
 
   const salir = (token) => db.query('DELETE FROM sesiones WHERE token = $1', [token]);
 
+  // La contraseña temporal que entregó el administrador se cambia antes de usar el sistema.
+  async function cambiarClave(usuario, token, nueva) {
+    if (String(nueva ?? '').length < 8) throw new HttpError(400, 'La contraseña necesita al menos 8 caracteres.');
+    const { clave } = (await db.query('SELECT clave FROM usuarios WHERE id = $1', [usuario.id])).rows[0];
+    if (claveCorrecta(String(nueva), clave)) throw new HttpError(400, 'Elige una contraseña distinta a la temporal.');
+    await db.query('UPDATE usuarios SET clave = $1, cambiar_clave = FALSE WHERE id = $2', [hashClave(String(nueva)), usuario.id]);
+    await db.query('DELETE FROM sesiones WHERE usuario_id = $1 AND token <> $2', [usuario.id, token]);
+  }
+
+  // Sin roles: cualquier sesión. `temporal` deja pasar a quien aún no cambia su contraseña.
+  function sesionTemporal() {
+    return async (req, _res, next) => {
+      req.token = req.get('authorization')?.replace(/^Bearer /, '');
+      req.usuario = await usuarioDeToken(req.token);
+      next(req.usuario ? undefined : new HttpError(401, 'Inicia sesión de nuevo.'));
+    };
+  }
+
   function requerir(...roles) {
     return async (req, _res, next) => {
       req.token = req.get('authorization')?.replace(/^Bearer /, '');
       req.usuario = await usuarioDeToken(req.token);
       if (!req.usuario) return next(new HttpError(401, 'Inicia sesión de nuevo.'));
+      if (req.usuario.cambiar_clave) return next(new HttpError(403, 'Primero cambia tu contraseña temporal.'));
       if (roles.length && !roles.includes(req.usuario.rol)) return next(new HttpError(403, 'No tienes permiso para esto.'));
       next();
     };
   }
 
-  return { entrar, salir, usuarioDeToken, requerir };
+  return { entrar, salir, usuarioDeToken, requerir, sesionTemporal, cambiarClave };
 }

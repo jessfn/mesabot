@@ -200,8 +200,9 @@ test('niveles: escalar, devolver, decidir y quién puede responder', async () =>
 test('reparto: al menos cargado, con tope, y se mueve si alguien se ausenta', async () => {
   const admin = await entrar('admin');
   const clave = 'clave-larga-1';
-  const crear = (n) => pedir('/usuarios', admin, { nombre: n, correo: `${n}@demo.local`, rol: 'tecnico', clave });
+  const crear = (n) => pedir('/usuarios', admin, { nombre: `${n} Prueba`, correo: `${n}@demo.local`, rol: 'tecnico', clave, telefono: '5512345678', cargo: 'Técnico', area: 'Soporte' });
   await crear('ana'); await crear('beto');
+  await srv.db.query('UPDATE usuarios SET cambiar_clave = FALSE');
   // Se vacía la cola que dejaron las demás pruebas.
   await srv.db.query("UPDATE tickets SET estado = 'cancelado'");
   const sesionDe = async (c, k) => (await pedir('/auth/entrar', null, { correo: `${c}@demo.local`, clave: k })).data.token;
@@ -209,7 +210,7 @@ test('reparto: al menos cargado, con tope, y se mueve si alguien se ausenta', as
   const abrir = (token) => new Promise((r, no) => { const s = io(base.replace('/api', ''), { auth: { token }, transports: ['websocket'] }); s.on('connect', () => r(s)); s.on('connect_error', no); });
   const sockets = [await abrir(ana), await abrir(beto)];
   const equipo = async () => (await pedir('/equipo', agente)).data;
-  const de = async (n) => (await equipo()).find((u) => u.nombre === n);
+  const de = async (n) => (await equipo()).find((u) => u.nombre === `${n} Prueba`);
   const porque = { motivo: 'Requiere visita al sitio', intentado: 'Se reinició el equipo' };
   const nuevo = async (extra) => {
     const id = randomUUID();
@@ -231,7 +232,7 @@ test('reparto: al menos cargado, con tope, y se mueve si alguien se ausenta', as
   await pedir('/equipo/disponible', ana, { disponible: true });
   assert.equal((await de('ana')).carga, 5);
 
-  const suyo = (await pedir('/tickets', agente)).data.find((t) => t.asignado === 'beto' && t.estado === 'en_cola');
+  const suyo = (await pedir('/tickets', agente)).data.find((t) => t.asignado === 'beto Prueba' && t.estado === 'en_cola');
   assert.equal((await pedir(`/tickets/${suyo.id}/asignar`, agente, { a: idAna })).status, 403, 'otro nivel no reasigna');
   assert.equal((await pedir(`/tickets/${suyo.id}/asignar`, beto, { a: idAna })).status, 200);
   sockets.forEach((s) => s.close());
@@ -288,4 +289,32 @@ test('vacunas: proponer, aprobar, usar y retirar sola', async () => {
   assert.equal((await activas()).length, 0, 'se retira sola');
   await pedir(`/vacunas/${v.id}`, subdirector, { estado: 'activa' });
   assert.equal((await pedir('/vacunas', agente)).data[0].fallo, 0, 'al reactivar empieza de nuevo');
+});
+
+test('cuentas: ficha completa, contraseña temporal, bitácora y casos liberados', async () => {
+  const [usuario, admin] = await Promise.all(['usuario', 'admin'].map(entrar));
+  const d = { nombre: 'Nora Prueba Uno', correo: 'nora@demo.local', rol: 'agente', clave: 'temporal123', telefono: '55 1234 5678', cargo: 'Analista', area: 'Sistemas' };
+  assert.equal((await pedir('/usuarios', admin, { ...d, telefono: '123' })).status, 400);
+  assert.equal((await pedir('/usuarios', admin, { ...d, nombre: 'Nora' })).status, 400);
+  assert.equal((await pedir('/usuarios', admin, d)).status, 200);
+  const s = (await pedir('/auth/entrar', null, { correo: d.correo, clave: d.clave })).data;
+  assert.equal(s.usuario.cambiar_clave, true);
+  assert.equal((await pedir('/tickets', s.token)).status, 403, 'no entra sin cambiarla');
+  assert.equal((await pedir('/auth/clave', s.token, { nueva: d.clave })).status, 400);
+  assert.equal((await pedir('/auth/clave', s.token, { nueva: 'propia-segura-9' })).status, 200);
+  assert.equal((await pedir('/tickets', s.token)).status, 200);
+
+  const id = randomUUID();
+  await pedir('/mi/sync', usuario, { tickets: [{ id, categoria: 'Correo', estado: 'en_cola', creado: Date.now() }], mensajes: [] });
+  await pedir(`/tickets/${id}/accion`, s.token, { accion: 'tomar' });
+  const nora = (await pedir('/usuarios', admin)).data.find((u) => u.correo === d.correo);
+  assert.equal(nora.casos, 1);
+  assert.equal(nora.telefono, '5512345678');
+  assert.equal((await pedir(`/usuarios/${nora.id}`, admin, { ...d, clave: '', activo: false })).status, 200);
+  const t = (await pedir(`/tickets/${id}`, admin)).data.ticket;
+  assert.equal(t.estado, 'en_cola');
+  assert.notEqual(t.asignado_id, nora.id);
+  const log = (await pedir('/bitacora', admin)).data.map((x) => x.detalle);
+  assert.ok(log.includes('Suspendió la cuenta') && log.some((x) => x.startsWith('Creó la cuenta')));
+  assert.equal((await pedir('/bitacora', usuario)).status, 403);
 });

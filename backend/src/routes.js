@@ -13,7 +13,8 @@ export function crearRutas({ db, auth, tickets, admin, almacen, avisarBot, push,
   r.get('/salud', (_req, res) => res.json({ ok: true }));
 
   r.post('/auth/entrar', async (req, res) => res.json(await auth.entrar(req.body?.correo, req.body?.clave)));
-  r.post('/auth/salir', sesion, async (req, res) => { await auth.salir(req.token); res.json({ ok: true }); });
+  r.post('/auth/clave', auth.sesionTemporal(), async (req, res) => { await auth.cambiarClave(req.usuario, req.token, req.body?.nueva); res.json({ ok: true }); });
+  r.post('/auth/salir', auth.sesionTemporal(), async (req, res) => { await auth.salir(req.token); res.json({ ok: true }); });
 
   // App móvil
   const miEstado = async (req, res) => { await tickets.recibirUsuario(req.usuario.id); res.json(await tickets.deUsuario(req.usuario.id)); };
@@ -92,8 +93,9 @@ export function crearRutas({ db, auth, tickets, admin, almacen, avisarBot, push,
   // Administración
   const soloAdmin = auth.requerir('admin');
   r.get('/usuarios', soloAdmin, async (_req, res) => res.json(await admin.listar()));
-  r.post('/usuarios', soloAdmin, async (req, res) => { await admin.crear(req.body || {}); res.json({ ok: true }); });
+  r.post('/usuarios', soloAdmin, async (req, res) => { await admin.crear(req.usuario, req.body || {}); res.json({ ok: true }); });
   r.post('/usuarios/:id', soloAdmin, async (req, res) => { await admin.editar(req.usuario, Number(req.params.id) || 0, req.body || {}); res.json({ ok: true }); });
+  r.get('/bitacora', soloAdmin, async (_req, res) => res.json(await admin.bitacora()));
   r.get('/logos', soloAdmin, async (_req, res) => {
     const l = await leerLogos();
     res.json(Object.entries(LOGOS).map(([clave, nombre]) => ({ clave, nombre, imagen: l[clave] ? l[clave].toString('base64') : null })));

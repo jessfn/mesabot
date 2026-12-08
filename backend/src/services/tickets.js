@@ -143,6 +143,19 @@ export function crearServicioTickets(db, avisar, notificar, reparto) {
     avisar(t.usuario_id);
   }
 
+  // Los casos de alguien que ya no los atiende vuelven a la cola de su nivel.
+  async function liberar(actorId, personaId) {
+    const suyos = (await todas(db, 'SELECT * FROM tickets WHERE asignado_id = $1', [personaId])).filter((t) => EN_ATENCION.includes(t.estado));
+    for (const t of suyos) {
+      await db.tx(async (q) => {
+        await cambiarEstado(q, t.id, t.estado, 'en_cola', actorId, { asignado_id: null });
+        await insertarMensaje(q, { usuarioId: t.usuario_id, ticketId: t.id, autor: 'sistema', cuerpo: `${folio(t.numero)} · Tu caso pasa a otra persona del equipo` });
+      });
+      avisar(t.usuario_id);
+    }
+    await reparto.repartir();
+  }
+
   // Cierre pedido por la persona. Si nadie alcanzó a atenderla queda cancelada; si no, finalizada.
   async function cerrar(usuario, t) {
     const atendido = t.estado === 'por_confirmar' || (await todas(db, "SELECT 1 FROM mensajes WHERE ticket_id = $1 AND autor IN ('agente','tecnico') LIMIT 1", [t.id])).length > 0;
@@ -295,5 +308,5 @@ export function crearServicioTickets(db, avisar, notificar, reparto) {
   // Quién puede recibir el "escribiendo…" de este ticket.
   const destino = async (usuario, id) => (await visible(usuario, id)).usuario_id;
 
-  return { sincronizar, asignar, accion, responder, calificar, deUsuario, listar, detalle, adjuntar, archivo, cerrarVencidos, destino, leer, recibirUsuario, recibirMesa };
+  return { liberar, sincronizar, asignar, accion, responder, calificar, deUsuario, listar, detalle, adjuntar, archivo, cerrarVencidos, destino, leer, recibirUsuario, recibirMesa };
 }

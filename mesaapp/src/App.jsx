@@ -7,6 +7,7 @@ import Login from './components/Login.jsx';
 import Popup from './components/Popup.jsx';
 import Avisos from './components/Avisos.jsx';
 import Perfil from './components/Perfil.jsx';
+import NuevaClave from './components/NuevaClave.jsx';
 import { desuscribir, suscribir } from './lib/push.js';
 import { api } from './lib/api.js';
 import { borrarDatos, db } from './lib/db.js';
@@ -16,7 +17,16 @@ import { estaAbierto } from '@mesabot/shared';
 export default function App() {
   const sesion = useLiveQuery(async () => (await db.meta.get('sesion'))?.valor ?? null);
   if (sesion === undefined) return null;
-  return sesion ? <Principal sesion={sesion} /> : <Login />;
+  if (!sesion) return <Login />;
+  if (sesion.usuario.cambiar_clave) {
+    const guardar = async (nueva) => {
+      await api('/auth/clave', { nueva });
+      await db.meta.put({ clave: 'sesion', valor: { ...sesion, usuario: { ...sesion.usuario, cambiar_clave: false } } });
+    };
+    const salir = () => { api('/auth/salir', {}).catch(() => {}); db.meta.delete('sesion'); };
+    return <NuevaClave nombre={sesion.usuario.nombre} guardar={guardar} salir={salir} />;
+  }
+  return <Principal sesion={sesion} />;
 }
 
 function useInstalacion() {
