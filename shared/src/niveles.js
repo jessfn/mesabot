@@ -8,3 +8,6 @@ export const puedeAtender = (rol, nivel = 1) => rol === 'admin' || NIVEL_DE[rol]
 export const MAX_CASOS = 5; // casos activos por persona antes de dejar de asignarle más
 // Lo que ocupa a una persona. "Por confirmar" ya no cuenta: solo falta que responda el usuario.
 export const EN_ATENCION = ['en_cola', 'en_revision', 'esperando_usuario', 'visita_programada', 'en_reparacion'];
+
+// Publicar una solución para todos requiere visto bueno.
+export const apruebaVacunas = (rol) => rol === 'subdirector' || rol === 'admin';

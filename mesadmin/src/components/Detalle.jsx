@@ -4,6 +4,7 @@ import { EN_ATENCION, ESTADOS, NIVELES, accionesPara, estaAbierto, porMarcar, pu
 import { api, bajarBlob, guardarComo, subir } from '../lib/api.js';
 import { fecha } from '../lib/formato.js';
 import Palomitas from './Palomitas.jsx';
+import CrearVacuna from './CrearVacuna.jsx';
 import { opcion, sePuedeAsignar } from '../lib/equipo.js';
 
 function Adjunto({ m, onError }) {
@@ -217,6 +218,7 @@ export default function Detalle({ id, equipo, rol, revision, alCerrar, escribien
               )}
                 </section>
               )}
+              {['por_confirmar', 'finalizado'].includes(t.estado) && !t.resuelto_por_bot && <CrearVacuna key={t.id} ticket={t} rol={rol} />}
               <section className="tk-bloque">
                 <h4>Información</h4>
                 <dl>{datos.map(([k, v, ancho]) => <div key={k} className={ancho ? 'ancho' : ''}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>

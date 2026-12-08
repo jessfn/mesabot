@@ -12,6 +12,7 @@ import { crearAlmacen } from './services/archivos.js';
 import { crearServicioAdmin } from './services/admin.js';
 import { crearServicioPush } from './services/push.js';
 import { crearReparto } from './services/reparto.js';
+import { crearServicioVacunas } from './services/vacunas.js';
 
 export async function crearApp(rutaDb, { origen = process.env.CORS_ORIGIN, carpeta, enviarPush, gracia = 60_000 } = {}) {
   const db = await abrirDb(rutaDb);
@@ -41,6 +42,7 @@ export async function crearApp(rutaDb, { origen = process.env.CORS_ORIGIN, carpe
   const reparto = crearReparto(db, conectado, avisar);
   const avisarEquipo = () => io.to('staff').emit('equipo');
   const tickets = crearServicioTickets(db, avisar, notificar, reparto);
+  const vacunas = crearServicioVacunas(db, tickets, () => { avisarBot(); avisarEquipo(); });
   const admin = crearServicioAdmin(db, (id) => io.in(`id:${id}`).disconnectSockets(true));
   const almacen = crearAlmacen(carpeta || process.env.ARCHIVOS || mkdtempSync(join(tmpdir(), 'mesabot-')));
 
@@ -77,7 +79,7 @@ export async function crearApp(rutaDb, { origen = process.env.CORS_ORIGIN, carpe
     next();
   });
   app.use(express.json({ limit: '1mb' }));
-  app.use('/api', crearRutas({ db, auth, tickets, admin, almacen, avisarBot, push, reparto, avisarEquipo }));
+  app.use('/api', crearRutas({ db, auth, tickets, admin, almacen, avisarBot, push, reparto, avisarEquipo, vacunas }));
   app.use((err, _req, res, _next) => {
     const status = err.status || 500;
     if (status >= 500) console.error(err);

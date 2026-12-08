@@ -12,7 +12,7 @@ import { sonidoListo } from '../lib/sonido.js';
 import { useLectura } from '../lib/lectura.js';
 import { api } from '../lib/api.js';
 import { avisarEscribiendo, sincronizar } from '../lib/sync.js';
-import { descartar, elegir, escalar, escribir, folioDe, nuevoTicket } from '../lib/conversacion.js';
+import { descartar, elegir, escalar, escribir, folioDe, nuevoTicket, opcionesVacuna } from '../lib/conversacion.js';
 
 const leer = (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
 const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } };
@@ -216,7 +216,7 @@ export default function Chat({ tickets, mensajes, enLinea, elegido, setElegido, 
 
       <div className="pie">
         {error && <div className="error" role="alert">{error}</div>}
-        {enBot && <Opciones opciones={opcionesDeNodo(ticket.arbol, ticket.nodo)} alElegir={(o) => (o.accion === 'escalar' ? pedirAgente() : elegir(ticket, o))} />}
+        {enBot && <Opciones opciones={ticket.vacuna ? opcionesVacuna(ticket) : opcionesDeNodo(ticket.arbol, ticket.nodo)} alElegir={(o) => (o.accion === 'escalar' ? pedirAgente() : elegir(ticket, o))} />}
         {ticket?.estado === 'por_confirmar' && <button className="btn p" disabled={!enLinea} onClick={() => preguntarResuelto(ticket)}>Confirmar solución</button>}
         {ticket?.estado === 'en_cola' && !(ticket.nivel_max > 1) && <button className="btn peligro" disabled={!enLinea} onClick={() => setPopup({ titulo: '¿Cancelar el ticket?', acciones: [{ texto: 'Sí, cancelar', principal: true, hacer: () => accion(ticket, 'cancelar') }, { texto: 'No' }] })}>Cancelar ticket</button>}
         {ticket && !enBot && !enEspera && (

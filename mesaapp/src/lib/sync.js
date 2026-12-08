@@ -17,6 +17,8 @@ async function aplicar(remoto) {
 let enCurso = null;
 let repetir = false;
 
+export { enviarUsos };
+
 export function sincronizar() {
   if (enCurso) { repetir = true; return enCurso; }
   enCurso = (async () => {
@@ -43,7 +45,17 @@ export function sincronizar() {
   return enCurso;
 }
 
+// Resultados de las vacunas probadas, aunque haya sido sin señal.
+async function enviarUsos() {
+  const usos = (await leerMeta('usos')) ?? [];
+  if (!usos.length) return;
+  await api('/vacunas/usos', { usos: usos.slice(0, 100) });
+  await guardarMeta('usos', ((await leerMeta('usos')) ?? []).slice(Math.min(usos.length, 100)));
+}
+
 async function traerBot() {
+  await enviarUsos().catch(() => {});
+  await guardarMeta('vacunas', await api('/vacunas/activas'));
   const bot = await api('/bot');
   if ((await leerMeta('bot'))?.version !== bot.version) await guardarMeta('bot', bot);
 }

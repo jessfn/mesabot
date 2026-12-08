@@ -260,3 +260,32 @@ test('cerrar desde la app: finalizada si ya la atendían, cancelada si no', asyn
   assert.equal(t.estado, 'finalizado');
   assert.ok(t.cerrado && t.solucion);
 });
+
+test('vacunas: proponer, aprobar, usar y retirar sola', async () => {
+  const [usuario, agente, subdirector] = await Promise.all(['usuario', 'agente', 'subdirector'].map(entrar));
+  const id = randomUUID();
+  await pedir('/mi/sync', usuario, { tickets: [{ id, categoria: 'Impresora', estado: 'en_cola', creado: Date.now() }], mensajes: [] });
+  const datos = { titulo: 'La impresora no imprime', pasos: '1. Apagar. 2. Encender de nuevo.' };
+  assert.equal((await pedir(`/tickets/${id}/vacuna`, agente, datos)).status, 409, 'aún no está resuelto');
+  await pedir(`/tickets/${id}/accion`, agente, { accion: 'tomar' });
+  await pedir(`/tickets/${id}/accion`, agente, { accion: 'resolver', solucion: 'Se reinició la impresora.' });
+  assert.equal((await pedir(`/tickets/${id}/vacuna`, usuario, datos)).status, 403);
+  assert.equal((await pedir(`/tickets/${id}/vacuna`, agente, datos)).status, 200);
+  assert.equal((await pedir(`/tickets/${id}/vacuna`, agente, datos)).status, 409, 'una por caso');
+  const activas = async () => (await pedir('/vacunas/activas', usuario)).data;
+  assert.equal((await activas()).length, 0, 'sin aprobar no se publica');
+  const [v] = (await pedir('/vacunas', agente)).data;
+  assert.equal((await pedir(`/vacunas/${v.id}`, agente, { estado: 'activa' })).status, 403);
+  assert.equal((await pedir(`/vacunas/${v.id}`, subdirector, { estado: 'activa' })).status, 200);
+  assert.deepEqual(Object.keys((await activas())[0]).sort(), ['categoria', 'id', 'pasos', 'titulo']);
+
+  const usar = (caso, funciono) => pedir('/vacunas/usos', usuario, { usos: [{ vacuna: v.id, caso, funciono }] });
+  const bueno = randomUUID();
+  await usar(bueno, true);
+  await usar(bueno, true);
+  assert.equal((await pedir('/vacunas', agente)).data[0].funciono, 1, 'reenviar no cuenta doble');
+  for (let i = 0; i < 3; i++) await usar(randomUUID(), false);
+  assert.equal((await activas()).length, 0, 'se retira sola');
+  await pedir(`/vacunas/${v.id}`, subdirector, { estado: 'activa' });
+  assert.equal((await pedir('/vacunas', agente)).data[0].fallo, 0, 'al reactivar empieza de nuevo');
+});

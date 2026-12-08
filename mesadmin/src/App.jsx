@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
-import { Archive, Bell, Bot, CalendarClock, Headset, LayoutDashboard, LogOut, Settings, Ticket, Users, UsersRound } from 'lucide-react';
+import { Archive, Bell, Bot, CalendarClock, Headset, LayoutDashboard, LogOut, Settings, ShieldCheck, Ticket, Users, UsersRound } from 'lucide-react';
 import { estaAbierto, puedeAtender } from '@mesabot/shared';
 import Login from './components/Login.jsx';
 import Inicio from './components/Inicio.jsx';
@@ -12,6 +12,7 @@ import Usuarios from './components/Usuarios.jsx';
 import Ajustes from './components/Ajustes.jsx';
 import Detalle from './components/Detalle.jsx';
 import EditorBot from './components/EditorBot.jsx';
+import Vacunas from './components/Vacunas.jsx';
 import { API, api, sesion } from './lib/api.js';
 
 const ROLES = { agente: 'Mesa de ayuda · N1', tecnico: 'Soporte técnico · N2', subdirector: 'Subdirección · N3', admin: 'Administrador' };
@@ -22,6 +23,7 @@ const VISTAS = [
   ['equipo', 'Equipo', 'Quién está disponible y qué atiende', UsersRound, ['agente', 'tecnico', 'subdirector', 'admin']],
   ['visitas', 'Visitas', 'Soporte en sitio', CalendarClock, ['agente', 'tecnico', 'admin']],
   ['historial', 'Historial', 'Tickets cerrados y reportes PDF', Archive, ['agente', 'tecnico', 'subdirector', 'admin']],
+  ['vacunas', 'Vacunas', 'Soluciones que el asistente aplica solo', ShieldCheck, ['agente', 'tecnico', 'subdirector', 'admin']],
   ['usuarios', 'Usuarios', 'Cuentas y permisos', Users, ['admin']],
   ['bot', 'Chatbot', 'Preguntas y soluciones del asistente', Bot, ['admin']],
   ['ajustes', 'Configuración', 'Logotipos de los reportes', Settings, ['admin']]
@@ -41,6 +43,7 @@ function Panel({ s, salir }) {
   const [equipo, setEquipo] = useState([]);
   const [abierto, setAbierto] = useState(null);
   const [revision, setRevision] = useState(0);
+  const [cambiosVacunas, setCambiosVacunas] = useState(0);
   const [enVivo, setEnVivo] = useState(false);
   const [escribiendo, setEscribiendo] = useState(null);
   const conexion = useRef(null);
@@ -60,6 +63,7 @@ function Panel({ s, salir }) {
     socket.on('connect', () => { setEnVivo(true); refrescar(); });
     socket.on('disconnect', () => setEnVivo(false));
     socket.on('equipo', verEquipo);
+    socket.on('bot', () => setCambiosVacunas((n) => n + 1));
     socket.on('connect_error', (e) => { setEnVivo(false); if (e.message === 'sin sesión') salir(); });
     socket.on('cambio', () => { setEscribiendo(null); refrescar(); });
     socket.on('escribiendo', (e) => { setEscribiendo(e); clearTimeout(espera); espera = setTimeout(() => setEscribiendo(null), 3000); });
@@ -127,6 +131,7 @@ function Panel({ s, salir }) {
         {actual[0] === 'equipo' && <Equipo equipo={equipo} tickets={tickets} yo={s.usuario.id} alAbrir={setAbierto} />}
         {actual[0] === 'visitas' && <Visitas tickets={tickets} alAbrir={setAbierto} />}
         {actual[0] === 'historial' && <Historial tickets={tickets} alAbrir={setAbierto} />}
+        {actual[0] === 'vacunas' && <Vacunas rol={s.usuario.rol} cambios={cambiosVacunas} alAbrir={setAbierto} />}
         {actual[0] === 'usuarios' && <Usuarios />}
         {actual[0] === 'bot' && <EditorBot />}
         {actual[0] === 'ajustes' && <Ajustes />}

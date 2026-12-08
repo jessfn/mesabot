@@ -4,7 +4,7 @@ import { HttpError } from './errores.js';
 import { MAXIMO, revisarArchivo } from './services/archivos.js';
 import { LOGOS, generarPdf } from './services/pdf.js';
 
-export function crearRutas({ db, auth, tickets, admin, almacen, avisarBot, push, reparto, avisarEquipo }) {
+export function crearRutas({ db, auth, tickets, admin, almacen, avisarBot, push, reparto, avisarEquipo, vacunas }) {
   const r = Router();
   const sesion = auth.requerir();
   const usuario = auth.requerir('usuario');
@@ -105,6 +105,13 @@ export function crearRutas({ db, auth, tickets, admin, almacen, avisarBot, push,
     await almacen.guardar(`logo-${req.params.clave}`, req.body);
     res.json({ ok: true });
   });
+
+  // Vacunas
+  r.get('/vacunas/activas', sesion, async (_req, res) => res.json(await vacunas.activas()));
+  r.post('/vacunas/usos', usuario, async (req, res) => { await vacunas.usos(req.usuario, req.body?.usos); res.json({ ok: true }); });
+  r.get('/vacunas', staff, async (_req, res) => res.json(await vacunas.listar()));
+  r.post('/tickets/:id/vacuna', staff, async (req, res) => { await vacunas.proponer(req.usuario, req.params.id, req.body || {}); res.json({ ok: true }); });
+  r.post('/vacunas/:id', auth.requerir('subdirector', 'admin'), async (req, res) => { await vacunas.editar(req.usuario, Number(req.params.id) || 0, req.body || {}); res.json({ ok: true }); });
 
   // Chatbot
   const botActual = async () => {

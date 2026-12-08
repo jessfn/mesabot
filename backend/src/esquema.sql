@@ -72,3 +72,14 @@ UPDATE tickets t SET cerrado = (EXTRACT(EPOCH FROM now()) * 1000)::bigint,
   estado = CASE WHEN EXISTS (SELECT 1 FROM mensajes m WHERE m.ticket_id = t.id AND m.autor IN ('agente','tecnico')) THEN 'finalizado' ELSE 'cancelado' END
 WHERE t.estado NOT IN ('finalizado','cancelado')
   AND EXISTS (SELECT 1 FROM tickets n WHERE n.usuario_id = t.usuario_id AND n.numero > t.numero AND n.estado NOT IN ('finalizado','cancelado'));
+
+-- Versión 10: vacunas (soluciones ya probadas que el asistente ofrece a todos)
+CREATE TABLE IF NOT EXISTS vacunas(
+  id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY, ticket_id TEXT NOT NULL UNIQUE REFERENCES tickets(id),
+  categoria TEXT NOT NULL, titulo TEXT NOT NULL, pasos TEXT NOT NULL,
+  estado TEXT NOT NULL CHECK (estado IN ('propuesta','activa','retirada')),
+  autor_id INTEGER NOT NULL REFERENCES usuarios(id), aprobo_id INTEGER REFERENCES usuarios(id),
+  creado BIGINT NOT NULL, actualizado BIGINT NOT NULL);
+CREATE TABLE IF NOT EXISTS vacuna_usos(
+  vacuna_id INTEGER NOT NULL REFERENCES vacunas(id), caso TEXT NOT NULL, usuario_id INTEGER NOT NULL REFERENCES usuarios(id),
+  funciono BOOLEAN NOT NULL, creado BIGINT NOT NULL, PRIMARY KEY (vacuna_id, caso));

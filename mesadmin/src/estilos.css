@@ -222,3 +222,15 @@ nav .salir svg{width:17px;height:17px;filter:drop-shadow(0 1px 2px #0006)}
 }
 /* En ventanas bajas se prioriza la conversación */
 @media(max-height:560px){.tk{height:100dvh}.tk-niveles,.tk-rapidas{display:none}.tk-cab{padding:6px 12px}}
+/* Vacunas */
+.vac-cifras{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.vac-cifras>div{padding:12px 14px;display:flex;flex-direction:column}
+.vac-cifras b{font:700 24px 'Montserrat Variable',sans-serif;color:var(--acc)}.vac-cifras span{font-size:12px;color:var(--mut)}
+.vac-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:12px;align-items:start}
+.vac-lista article{padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0;overflow-wrap:anywhere}
+.vac-lista h3{margin:0;font-size:14px}
+.vac-lista form{display:flex;flex-direction:column;gap:6px}
+.vac-cab{display:flex;justify-content:space-between;align-items:center;font-size:12px}
+.vac-pasos{margin:0;white-space:pre-wrap;font-size:12.5px}
+.vac-botones{display:flex;flex-wrap:wrap;gap:6px}
+.vac-vacio{padding:26px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
