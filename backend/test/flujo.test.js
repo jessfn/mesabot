@@ -318,3 +318,26 @@ test('cuentas: ficha completa, contraseña temporal, bitácora y casos liberados
   assert.ok(log.includes('Suspendió la cuenta') && log.some((x) => x.startsWith('Creó la cuenta')));
   assert.equal((await pedir('/bitacora', usuario)).status, 403);
 });
+
+test('usuarios de la aplicación: lista y tabla aparte del equipo', async () => {
+  const admin = await entrar('admin');
+  const d = { nombre: 'Paco Prueba', correo: 'paco@demo.local', clave: 'temporal123', telefono: '5512345678', cargo: 'Auxiliar', area: 'Archivo' };
+  assert.equal((await pedir('/usuarios', admin, { ...d, rol: 'usuario' })).status, 400);
+  assert.equal((await pedir('/usuarios-app', admin, { ...d, rol: 'admin' })).status, 200);
+  assert.equal((await pedir('/usuarios-app', admin, d)).status, 409);
+  assert.equal((await pedir('/usuarios', admin, { ...d, rol: 'agente' })).status, 409, 'un correo no se repite entre listas');
+  const app = (await pedir('/usuarios-app', admin)).data;
+  const paco = app.find((u) => u.correo === d.correo);
+  assert.ok(app.some((u) => u.correo === 'usuario@demo.local' && u.solicitudes > 0));
+  assert.ok(!(await pedir('/usuarios', admin)).data.some((u) => u.rol === 'usuario' || u.correo === d.correo));
+  const s = (await pedir('/auth/entrar', null, { correo: d.correo, clave: d.clave })).data;
+  assert.equal(s.usuario.rol, 'usuario');
+  assert.equal((await pedir('/auth/clave', s.token, { nueva: 'propia-segura-9' })).status, 200);
+  assert.equal((await pedir('/usuarios-app', s.token)).status, 403);
+  assert.equal((await pedir(`/usuarios/${paco.id}`, admin, { ...d, rol: 'admin' })).status, 404, 'no se vuelve equipo');
+  assert.equal((await pedir(`/usuarios-app/${paco.id}`, admin, { ...d, clave: '', activo: false })).status, 200);
+  assert.equal((await pedir('/mi/sync', s.token, { tickets: [], mensajes: [] })).status, 401);
+  assert.ok((await pedir('/usuarios-app/bitacora', admin)).data.some((x) => x.detalle === 'Suspendió la cuenta'));
+  assert.ok(!(await pedir('/bitacora', admin)).data.some((x) => x.usuario === d.nombre));
+});
+

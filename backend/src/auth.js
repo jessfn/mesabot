@@ -1,5 +1,6 @@
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { HttpError } from './errores.js';
+import { tablaDe } from './usuarios.js';
 
 const DURACION = 1000 * 60 * 60 * 24 * 30;
 
@@ -22,7 +23,7 @@ export function crearAuth(db) {
     const llave = String(correo || '').trim().toLowerCase();
     const f = fallos.get(llave);
     if (f && f.n >= 5 && Date.now() - f.t < 60_000) throw new HttpError(429, 'Demasiados intentos. Espera un minuto.');
-    const u = (await db.query('SELECT * FROM usuarios WHERE correo = $1', [llave])).rows[0];
+    const u = (await db.query('SELECT * FROM cuentas WHERE correo = $1', [llave])).rows[0];
     if (!u || !u.activo || !claveCorrecta(String(clave || ''), u.clave)) {
       fallos.set(llave, { n: (f?.n || 0) + 1, t: Date.now() });
       throw new HttpError(401, 'Correo o contraseña incorrectos.');
@@ -36,7 +37,7 @@ export function crearAuth(db) {
   async function usuarioDeToken(token) {
     if (!token) return null;
     const { rows } = await db.query(
-      'SELECT u.* FROM sesiones s JOIN usuarios u ON u.id = s.usuario_id WHERE s.token = $1 AND s.expira > $2 AND u.activo', [token, Date.now()]
+      'SELECT u.* FROM sesiones s JOIN cuentas u ON u.id = s.usuario_id WHERE s.token = $1 AND s.expira > $2 AND u.activo', [token, Date.now()]
     );
     return rows[0] ? publico(rows[0]) : null;
   }
@@ -46,9 +47,9 @@ export function crearAuth(db) {
   // La contraseña temporal que entregó el administrador se cambia antes de usar el sistema.
   async function cambiarClave(usuario, token, nueva) {
     if (String(nueva ?? '').length < 8) throw new HttpError(400, 'La contraseña necesita al menos 8 caracteres.');
-    const { clave } = (await db.query('SELECT clave FROM usuarios WHERE id = $1', [usuario.id])).rows[0];
+    const { clave } = (await db.query('SELECT clave FROM cuentas WHERE id = $1', [usuario.id])).rows[0];
     if (claveCorrecta(String(nueva), clave)) throw new HttpError(400, 'Elige una contraseña distinta a la temporal.');
-    await db.query('UPDATE usuarios SET clave = $1, cambiar_clave = FALSE WHERE id = $2', [hashClave(String(nueva)), usuario.id]);
+    await db.query(`UPDATE ${tablaDe(usuario.rol)} SET clave = $1, cambiar_clave = FALSE WHERE id = $2`, [hashClave(String(nueva)), usuario.id]);
     await db.query('DELETE FROM sesiones WHERE usuario_id = $1 AND token <> $2', [usuario.id, token]);
   }
 

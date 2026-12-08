@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Briefcase, Building2, Check, Copy, Headset, Mail, Phone, RefreshCw, ShieldCheck, Smartphone, UserPlus, Wrench, X, Landmark, Search } from 'lucide-react';
+import { Briefcase, Building2, Check, Copy, Headset, Mail, Phone, RefreshCw, ShieldCheck, UserPlus, Wrench, X, Landmark, Search } from 'lucide-react';
 import { ROLES_NOMBRE } from '@mesabot/shared';
 import { api } from '../lib/api.js';
 import { fecha } from '../lib/formato.js';
@@ -8,8 +8,7 @@ const ROLES = {
   agente: ['N1', 'Mesa de ayuda', Headset, 'Responde por mensaje y escala a Soporte técnico.'],
   tecnico: ['N2', 'Soporte técnico', Wrench, 'Ayuda por mensaje, programa visitas y escala a Subdirección.'],
   subdirector: ['N3', 'Subdirección', Landmark, 'Registra decisiones y aprueba vacunas.'],
-  admin: ['AD', 'Administrador', ShieldCheck, 'Acceso a todo, incluidas cuentas y configuración.'],
-  usuario: ['AP', 'Usuario de la app', Smartphone, 'Pide ayuda desde el celular y ve solo sus casos.']
+  admin: ['AD', 'Administrador', ShieldCheck, 'Acceso a todo, incluidas cuentas y configuración.']
 };
 const NO = '—';
 const PERMISOS = [
@@ -23,9 +22,9 @@ const PERMISOS = [
   ['Resumen e indicadores', 'Sí', NO, 'Sí', 'Sí', NO],
   ['Usuarios, chatbot y configuración', NO, NO, NO, 'Sí', NO]
 ];
-const iniciales = (n = '') => n.split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
+export const iniciales = (n = '') => n.split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
 // Sin caracteres que se confundan al dictarla.
-const generar = () => Array.from(crypto.getRandomValues(new Uint32Array(10)), (n) => 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789'[n % 54]).join('');
+export const generar = () => Array.from(crypto.getRandomValues(new Uint32Array(10)), (n) => 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789'[n % 54]).join('');
 
 export default function Usuarios({ yo }) {
   const [lista, setLista] = useState([]);
@@ -49,7 +48,7 @@ export default function Usuarios({ yo }) {
       <div className="usr-roles">
         {Object.entries(ROLES).map(([id, [corto, nombre, Icono]]) => (
           <button key={id} className={`usr-rol r-${id}`} aria-pressed={filtro.rol === id} onClick={() => { setFiltro({ ...filtro, rol: filtro.rol === id ? '' : id }); setPestana('personas'); }}>
-            <i><Icono size={18} /></i><b>{cuantos(id)}</b><span>{id === 'admin' || id === 'usuario' ? nombre : `${corto} · ${nombre}`}</span>
+            <i><Icono size={18} /></i><b>{cuantos(id)}</b><span>{id === 'admin' ? nombre : `${corto} · ${nombre}`}</span>
           </button>
         ))}
       </div>
@@ -122,7 +121,6 @@ function Ficha({ inicial, yo, alCerrar, alGuardar }) {
   const [paso, setPaso] = useState(0);
   const [error, setError] = useState('');
   const [creada, setCreada] = useState(false);
-  const [copiado, setCopiado] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const cambiar = (k) => (e) => setD({ ...d, [k]: e.target.value });
   const soyYo = d.id === yo;
@@ -143,7 +141,6 @@ function Ficha({ inicial, yo, alCerrar, alGuardar }) {
     }
     setEnviando(false);
   }
-  const copiar = () => navigator.clipboard.writeText(`Correo: ${d.correo}\nContraseña temporal: ${d.clave}`).then(() => setCopiado(true)).catch(() => {});
   const entrada = (k, etiqueta, Icono, props) => (
     <label>{etiqueta}<span className="usr-campo"><Icono size={15} /><input value={d[k]} onChange={cambiar(k)} required {...props} /></span></label>
   );
@@ -152,12 +149,8 @@ function Ficha({ inicial, yo, alCerrar, alGuardar }) {
     <div className="velo">
       <form className="hoja usr-ficha" onSubmit={enviar}>
         <div className="encabezado"><h2>{creada ? 'Listo' : nueva ? 'Nueva cuenta' : d.nombre}</h2><button type="button" className="btn" onClick={creada ? alGuardar : alCerrar} aria-label="Cerrar"><X size={16} /></button></div>
-        {creada ? <>
-          <div className="usr-listo"><i><Check size={28} /></i><p>Entrega estos datos a {d.nombre}. La contraseña no se vuelve a mostrar y deberá cambiarla al entrar.</p></div>
-          <div className="usr-credencial"><small>Correo</small><b>{d.correo}</b><small>Contraseña temporal</small><code>{d.clave}</code></div>
-          <button type="button" className="btn" onClick={copiar}><Copy size={15} />{copiado ? 'Copiado' : 'Copiar datos'}</button>
-          <button type="button" className="btn p" onClick={alGuardar}>Terminar</button>
-        </> : <>
+        {creada ? <Entrega d={d} alTerminar={alGuardar} />
+        : <>
           <ol className="usr-pasos">{PASOS.map((p, i) => <li key={p} className={i === paso ? 'actual' : i < paso ? 'hecho' : ''}><b>{i < paso ? <Check size={12} /> : i + 1}</b>{p}</li>)}</ol>
 
           {paso === 0 && <div className="usr-rejilla">
@@ -171,7 +164,7 @@ function Ficha({ inicial, yo, alCerrar, alGuardar }) {
           {paso === 1 && <div className="usr-opciones" role="radiogroup" aria-label="Rol">
             {Object.entries(ROLES).map(([id, [corto, nombre, Icono, texto]]) => (
               <button type="button" key={id} role="radio" aria-checked={d.rol === id} className={`r-${id}`} disabled={soyYo && id !== 'admin'} onClick={() => setD({ ...d, rol: id })}>
-                <i><Icono size={18} /></i><span><b>{id === 'admin' || id === 'usuario' ? nombre : `${corto} · ${nombre}`}</b><small>{texto}</small></span>
+                <i><Icono size={18} /></i><span><b>{id === 'admin' ? nombre : `${corto} · ${nombre}`}</b><small>{texto}</small></span>
               </button>
             ))}
           </div>}
@@ -195,4 +188,16 @@ function Ficha({ inicial, yo, alCerrar, alGuardar }) {
       </form>
     </div>
   );
+}
+
+// Los datos de acceso se muestran una sola vez.
+export function Entrega({ d, alTerminar }) {
+  const [copiado, setCopiado] = useState(false);
+  const copiar = () => navigator.clipboard.writeText(`Correo: ${d.correo}\nContraseña temporal: ${d.clave}`).then(() => setCopiado(true)).catch(() => {});
+  return <>
+    <div className="usr-listo"><i><Check size={28} /></i><p>Entrega estos datos a {d.nombre}. La contraseña no se vuelve a mostrar y deberá cambiarla al entrar.</p></div>
+    <div className="usr-credencial"><small>Correo</small><b>{d.correo}</b><small>Contraseña temporal</small><code>{d.clave}</code></div>
+    <button type="button" className="btn" onClick={copiar}><Copy size={15} />{copiado ? 'Copiado' : 'Copiar datos'}</button>
+    <button type="button" className="btn p" onClick={alTerminar}>Terminar</button>
+  </>;
 }

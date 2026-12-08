@@ -13,7 +13,7 @@ export function crearServicioTickets(db, avisar, notificar, reparto) {
   const MENSAJES = `SELECT m.*, f.nombre AS archivo_nombre, f.tipo AS archivo_tipo, f.tam AS archivo_tam
     FROM mensajes m LEFT JOIN archivos f ON f.id = m.archivo_id`;
   const SELECT = `SELECT t.*, u.nombre AS usuario, u.correo, u.area, a.nombre AS asignado
-    FROM tickets t JOIN usuarios u ON u.id = t.usuario_id LEFT JOIN usuarios a ON a.id = t.asignado_id`;
+    FROM tickets t JOIN cuentas u ON u.id = t.usuario_id LEFT JOIN usuarios a ON a.id = t.asignado_id`;
   const formato = (t) => ({ ...t, folio: folio(t.numero) });
   const todas = async (q, sql, params) => (await q.query(sql, params)).rows;
   const fila = async (q, id) => (await todas(q, `${SELECT} WHERE t.id = $1`, [id]))[0];
@@ -244,7 +244,7 @@ export function crearServicioTickets(db, avisar, notificar, reparto) {
     mensajes: await todas(db, `${MENSAJES} WHERE m.ticket_id = $1 ORDER BY m.creado`, [t.id]),
     archivos: await todas(db, 'SELECT * FROM archivos WHERE ticket_id = $1 ORDER BY creado', [t.id]),
     historial: await todas(db, `SELECT h.estado, h.creado, u.nombre AS actor, u.rol FROM historial h
-      JOIN usuarios u ON u.id = h.actor_id WHERE h.ticket_id = $1 ORDER BY h.id`, [t.id]),
+      JOIN cuentas u ON u.id = h.actor_id WHERE h.ticket_id = $1 ORDER BY h.id`, [t.id]),
     escalamientos: await todas(db, `SELECT e.de, e.a, e.motivo, e.intentado, e.creado, u.nombre AS actor FROM escalamientos e
       JOIN usuarios u ON u.id = e.actor_id WHERE e.ticket_id = $1 ORDER BY e.id`, [t.id])
   });

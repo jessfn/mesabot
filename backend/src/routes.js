@@ -93,9 +93,13 @@ export function crearRutas({ db, auth, tickets, admin, almacen, avisarBot, push,
   // Administración
   const soloAdmin = auth.requerir('admin');
   r.get('/usuarios', soloAdmin, async (_req, res) => res.json(await admin.listar()));
-  r.post('/usuarios', soloAdmin, async (req, res) => { await admin.crear(req.usuario, req.body || {}); res.json({ ok: true }); });
+  r.post('/usuarios', soloAdmin, async (req, res) => { if (req.body?.rol === 'usuario') throw new HttpError(400, 'Las cuentas de la aplicación se crean en su propia lista.'); await admin.crear(req.usuario, req.body || {}); res.json({ ok: true }); });
   r.post('/usuarios/:id', soloAdmin, async (req, res) => { await admin.editar(req.usuario, Number(req.params.id) || 0, req.body || {}); res.json({ ok: true }); });
-  r.get('/bitacora', soloAdmin, async (_req, res) => res.json(await admin.bitacora()));
+  r.get('/bitacora', soloAdmin, async (_req, res) => res.json(await admin.bitacora(false)));
+  r.get('/usuarios-app', soloAdmin, async (_req, res) => res.json(await admin.listarApp()));
+  r.get('/usuarios-app/bitacora', soloAdmin, async (_req, res) => res.json(await admin.bitacora(true)));
+  r.post('/usuarios-app', soloAdmin, async (req, res) => { await admin.crear(req.usuario, { ...req.body, rol: 'usuario' }); res.json({ ok: true }); });
+  r.post('/usuarios-app/:id', soloAdmin, async (req, res) => { await admin.editar(req.usuario, Number(req.params.id) || 0, req.body || {}, true); res.json({ ok: true }); });
   r.get('/logos', soloAdmin, async (_req, res) => {
     const l = await leerLogos();
     res.json(Object.entries(LOGOS).map(([clave, nombre]) => ({ clave, nombre, imagen: l[clave] ? l[clave].toString('base64') : null })));

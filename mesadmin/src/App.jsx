@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
-import { Archive, Bell, Bot, CalendarClock, Headset, LayoutDashboard, LogOut, Settings, ShieldCheck, Ticket, Users, UsersRound } from 'lucide-react';
+import { Archive, Bell, Bot, CalendarClock, Headset, LayoutDashboard, LogOut, Settings, ShieldCheck, Smartphone, Ticket, Users, UsersRound } from 'lucide-react';
 import { estaAbierto, puedeAtender } from '@mesabot/shared';
 import Login from './components/Login.jsx';
 import Inicio from './components/Inicio.jsx';
@@ -9,6 +9,7 @@ import Visitas from './components/Visitas.jsx';
 import Equipo from './components/Equipo.jsx';
 import Historial from './components/Historial.jsx';
 import Usuarios from './components/Usuarios.jsx';
+import UsuariosApp from './components/UsuariosApp.jsx';
 import Ajustes from './components/Ajustes.jsx';
 import Detalle from './components/Detalle.jsx';
 import EditorBot from './components/EditorBot.jsx';
@@ -25,7 +26,8 @@ const VISTAS = [
   ['visitas', 'Visitas', 'Soporte en sitio', CalendarClock, ['agente', 'tecnico', 'admin']],
   ['historial', 'Historial', 'Tickets cerrados y reportes PDF', Archive, ['agente', 'tecnico', 'subdirector', 'admin']],
   ['vacunas', 'Vacunas', 'Soluciones que el asistente aplica solo', ShieldCheck, ['agente', 'tecnico', 'subdirector', 'admin']],
-  ['usuarios', 'Usuarios y permisos', 'Cuentas, niveles de atención y accesos', Users, ['admin']],
+  ['usuarios', 'Usuarios y permisos', 'Equipo de atención, niveles y accesos', Users, ['admin']],
+  ['usuariosapp', 'Usuarios de la app', 'Personas que piden ayuda desde su dispositivo', Smartphone, ['admin']],
   ['bot', 'Chatbot', 'Preguntas y soluciones del asistente', Bot, ['admin']],
   ['ajustes', 'Configuración', 'Logotipos de los reportes', Settings, ['admin']]
 ];
@@ -143,6 +145,7 @@ function Panel({ s, salir }) {
         {actual[0] === 'historial' && <Historial tickets={tickets} alAbrir={setAbierto} />}
         {actual[0] === 'vacunas' && <Vacunas rol={s.usuario.rol} cambios={cambiosVacunas} alAbrir={setAbierto} />}
         {actual[0] === 'usuarios' && <Usuarios yo={s.usuario.id} />}
+        {actual[0] === 'usuariosapp' && <UsuariosApp />}
         {actual[0] === 'bot' && <EditorBot />}
         {actual[0] === 'ajustes' && <Ajustes />}
         </div>

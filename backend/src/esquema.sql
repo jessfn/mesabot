@@ -91,3 +91,36 @@ ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS cambiar_clave BOOLEAN NOT NULL DEF
 CREATE TABLE IF NOT EXISTS bitacora(
   id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY, actor_id INTEGER NOT NULL REFERENCES usuarios(id),
   usuario_id INTEGER NOT NULL REFERENCES usuarios(id), detalle TEXT NOT NULL, creado BIGINT NOT NULL);
+
+-- Versión 12: quienes usan la aplicación tienen su propia tabla; "usuarios" queda solo para el equipo.
+-- Comparten la secuencia de ids, así un id identifica a una sola persona en historial, sesiones y archivos.
+CREATE TABLE IF NOT EXISTS usuarios_app(
+  id INTEGER PRIMARY KEY DEFAULT nextval('usuarios_id_seq'), nombre TEXT NOT NULL, correo TEXT NOT NULL UNIQUE, clave TEXT NOT NULL,
+  telefono TEXT, cargo TEXT, area TEXT, activo BOOLEAN NOT NULL DEFAULT TRUE, cambiar_clave BOOLEAN NOT NULL DEFAULT FALSE);
+-- Referencias que pueden ser de cualquiera de las dos tablas
+ALTER TABLE sesiones DROP CONSTRAINT IF EXISTS sesiones_usuario_id_fkey;
+ALTER TABLE historial DROP CONSTRAINT IF EXISTS historial_actor_id_fkey;
+ALTER TABLE archivos DROP CONSTRAINT IF EXISTS archivos_usuario_id_fkey;
+ALTER TABLE bitacora DROP CONSTRAINT IF EXISTS bitacora_usuario_id_fkey;
+-- Referencias que siempre son de la persona que pide ayuda
+ALTER TABLE tickets DROP CONSTRAINT IF EXISTS tickets_usuario_id_fkey;
+ALTER TABLE mensajes DROP CONSTRAINT IF EXISTS mensajes_usuario_id_fkey;
+ALTER TABLE suscripciones DROP CONSTRAINT IF EXISTS suscripciones_usuario_id_fkey;
+ALTER TABLE vacuna_usos DROP CONSTRAINT IF EXISTS vacuna_usos_usuario_id_fkey;
+INSERT INTO usuarios_app(id, nombre, correo, clave, telefono, cargo, area, activo, cambiar_clave)
+  SELECT id, nombre, correo, clave, telefono, cargo, area, activo, cambiar_clave FROM usuarios WHERE rol = 'usuario'
+  ON CONFLICT (id) DO NOTHING;
+DELETE FROM usuarios u WHERE u.rol = 'usuario' AND EXISTS (SELECT 1 FROM usuarios_app a WHERE a.id = u.id);
+-- NOT VALID: se exige en lo nuevo sin rechazar historial antiguo de quien cambió de rol.
+ALTER TABLE tickets DROP CONSTRAINT IF EXISTS tickets_persona_fkey;
+ALTER TABLE tickets ADD CONSTRAINT tickets_persona_fkey FOREIGN KEY (usuario_id) REFERENCES usuarios_app(id) NOT VALID;
+ALTER TABLE mensajes DROP CONSTRAINT IF EXISTS mensajes_persona_fkey;
+ALTER TABLE mensajes ADD CONSTRAINT mensajes_persona_fkey FOREIGN KEY (usuario_id) REFERENCES usuarios_app(id) NOT VALID;
+ALTER TABLE suscripciones DROP CONSTRAINT IF EXISTS suscripciones_persona_fkey;
+ALTER TABLE suscripciones ADD CONSTRAINT suscripciones_persona_fkey FOREIGN KEY (usuario_id) REFERENCES usuarios_app(id) NOT VALID;
+ALTER TABLE vacuna_usos DROP CONSTRAINT IF EXISTS vacuna_usos_persona_fkey;
+ALTER TABLE vacuna_usos ADD CONSTRAINT vacuna_usos_persona_fkey FOREIGN KEY (usuario_id) REFERENCES usuarios_app(id) NOT VALID;
+-- Solo para leer: iniciar sesión y poner nombre a quien hizo algo.
+CREATE OR REPLACE VIEW cuentas AS
+  SELECT id, nombre, correo, clave, rol, area, cargo, telefono, activo, cambiar_clave FROM usuarios
+  UNION ALL SELECT id, nombre, correo, clave, 'usuario', area, cargo, telefono, activo, cambiar_clave FROM usuarios_app;

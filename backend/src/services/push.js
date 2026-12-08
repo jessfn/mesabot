@@ -35,7 +35,7 @@ export function crearServicioPush(db, { asunto, enviar = (s, cuerpo, op) => webp
   async function notificar(usuarioId, aviso) {
     const { rows } = await db.query(`SELECT p.* FROM suscripciones p
       JOIN sesiones s ON s.token = p.token AND s.usuario_id = p.usuario_id AND s.expira > $2
-      JOIN usuarios u ON u.id = p.usuario_id AND u.activo WHERE p.usuario_id = $1`, [usuarioId, Date.now()]);
+      JOIN usuarios_app u ON u.id = p.usuario_id AND u.activo WHERE p.usuario_id = $1`, [usuarioId, Date.now()]);
     if (!rows.length) return;
     const llaves = await leerClaves();
     const opciones = { TTL: 86400, urgency: 'high', timeout: 10_000, vapidDetails: { subject: asunto, ...llaves } };

@@ -76,6 +76,7 @@ La contraseña de la base se pide al instalar y queda en `backend/.env` (fuera d
 
 ## Funciones
 
+- Usuarios de la aplicación en su propia tabla y lista, aparte del equipo.
 - Usuarios y permisos (solo administrador): ficha completa, roles por nivel, contraseña temporal que se cambia al primer ingreso, bitácora y reparto de los casos de quien sale.
 - Vacunas: de un caso resuelto sale una solución en pasos; Subdirección o el administrador la aprueban y el asistente la ofrece a todos, también sin internet. Se retira sola si deja de funcionar.
 - Una sola solicitud a la vez: al pedir ayuda nueva, la actual se cierra (finalizada si ya la atendían, cancelada si no) y queda en el historial.
