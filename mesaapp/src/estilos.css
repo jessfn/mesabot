@@ -143,3 +143,4 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   .perfil .cifras button{padding:7px 4px}
 }
 @media(max-height:460px){.perfil .cifras{display:none}.perfil .portada{padding-bottom:10px}}
+.estatus>small{display:block}
